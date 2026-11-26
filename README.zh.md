@@ -295,13 +295,30 @@ refs/exports/           默认导出目录
 - 隐私模式需主动开启；开启后，捕获、`ref_verify`、`/refs verify`、重新核验和非手动提升都不会产生任何注册表出站请求，因此不会发送标题或标识符。捕获仍会将条目作为手动记录保存，并标记为**未经核验**；仍可手动确认或使用 `--manual` 提升，但不会声称这些文献经过注册表核对。
 - 注解使用会话里已经配置的模型，插件本身不持有 API key。没有埋点。文献库就是一个本地文件。
 
+## MCP 服务
+
+npm 包同时提供 stdio MCP 命令 `refkeeper-mcp`，包含 `ref_extract`、`ref_verify` 和 `ref_export`。服务无状态，不读取或写入工作区的 `refs/` 文件；`ref_export` 只格式化工具调用提供的记录。`ref_verify` 默认会把请求中的声明发给注册表；可在 MCP 服务环境设置 `REFKEEPER_PRIVATE_MODE=1`，或在 `ref_verify` 请求中传 `privateMode: true`。隐私模式不会发送注册表请求，也不会声称核验成功。
+
+客户端配置示例：
+
+```json
+{
+  "mcpServers": {
+    "refkeeper": {
+      "command": "refkeeper-mcp",
+      "env": { "REFKEEPER_PRIVATE_MODE": "1" }
+    }
+  }
+}
+```
+
 ## 开发
 
 ```sh
 npm ci
 npm test          # vitest
 npm run typecheck
-npm run build     # 先用 tsdown 打包宿主，再打客户端 bundle
+npm run build     # tsdown 打包宿主、公共 core 和 MCP 入口，再打客户端 bundle
 ```
 
 `tsdown` 会清空 `lib/`，所以客户端 bundle 要在它之后执行。需要 Node 22 或更高版本。
@@ -312,4 +329,4 @@ npm run build     # 先用 tsdown 打包宿主，再打客户端 bundle
 
 ## 许可
 
-MIT，见 [LICENSE](LICENSE)。
+项目采用 MIT 许可。stdio MCP 服务使用 `@modelcontextprotocol/server`（Apache-2.0）；另请查看依赖包附带的 Apache-2.0 许可证与 NOTICE。详见 [LICENSE](LICENSE)。

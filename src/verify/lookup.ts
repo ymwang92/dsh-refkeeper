@@ -12,26 +12,16 @@
  */
 
 import {
-  arxivIdUrl,
-  arxivSearchUrl,
-  crossrefDoiUrl,
-  crossrefSearchUrl,
-  dataciteDoiUrl,
-  dataciteQueryUrl,
-  openalexDoiUrl,
-  openalexSearchUrl,
-  openlibraryIsbnUrl,
   parsePmcSearchUid,
   parsePmcSummaryPmid,
   parsePubMedSummary,
-  pmcSearchUrl,
   pmcSummaryUrl,
   pubmedIdUrl,
   parseSourceBody,
 } from './clients.ts'
-import type { BodyBasis } from './clients.ts'
 import { judgeCandidate } from './judge.ts'
-import { isValidIsbn10, isValidIsbn13 } from '../core/identifiers.ts'
+import { planRegistryTasks, type LookupIdentity, type RegistryTaskDescriptor } from '../core/registry-tasks.ts'
+export type { LookupIdentity } from '../core/registry-tasks.ts'
 import type { Candidate } from '../core/candidates.ts'
 import type { RegistryBaseUrls } from '../core/registry-settings.ts'
 import type { SourceId, SourceRecord, VerificationReport } from './types.ts'
@@ -309,71 +299,6 @@ function dedupe(records: readonly SourceRecord[]): SourceRecord[] {
   return out
 }
 
-interface SourceTask {
-  readonly source: SourceId
-  readonly url: string
-  readonly basis: BodyBasis
-  readonly pmcid?: string | undefined
-}
-
-/** Identity a verification can start from; at least one field must be set. */
-export interface LookupIdentity {
-  readonly doi?: string | undefined
-  readonly arxivId?: string | undefined
-  readonly pmid?: string | undefined
-  readonly pmcid?: string | undefined
-  readonly reportNumber?: string | undefined
-  readonly isbn?: string | undefined
-  readonly url?: string | undefined
-  readonly title?: string | undefined
-}
-
-function tasksFor(identity: LookupIdentity, options: Pick<LookupOptions, 'mailto' | 'registryBaseUrls'>): SourceTask[] {
-  const contact = options.mailto === undefined && options.registryBaseUrls === undefined
-    ? undefined
-    : { mailto: options.mailto, registryBaseUrls: options.registryBaseUrls }
-  const pmid = identity.pmid?.trim()
-  const pmcid = identity.pmcid?.trim()
-  const doi = identity.doi?.trim()
-  const arxivId = identity.arxivId?.trim()
-  const reportNumber = identity.reportNumber?.trim()
-  const isbn = identity.isbn?.replace(/[-\s]/gu, '')
-  const title = identity.title?.trim()
-  const hasPubMedId = pmid !== undefined && pmid !== ''
-  const hasPmcId = pmcid !== undefined && pmcid !== ''
-
-  if (doi !== undefined && doi !== '') {
-    return [
-      { source: 'crossref', url: crossrefDoiUrl(doi, contact), basis: 'doi' },
-      { source: 'datacite', url: dataciteDoiUrl(doi, contact), basis: 'doi' },
-      { source: 'openalex', url: openalexDoiUrl(doi, contact), basis: 'doi' },
-    ]
-  }
-  if (arxivId !== undefined && arxivId !== '') {
-    return [{ source: 'arxiv', url: arxivIdUrl(arxivId, contact), basis: 'id' }]
-  }
-  if (hasPubMedId) {
-    return [{ source: 'pubmed', url: pubmedIdUrl(pmid, contact), basis: 'id' }]
-  }
-  if (hasPmcId) {
-    return [{ source: 'pubmed', url: pmcSearchUrl(pmcid, contact), basis: 'id', pmcid }]
-  }
-  if (isbn !== undefined && (isValidIsbn10(isbn) || isValidIsbn13(isbn))) {
-    return [{ source: 'openlibrary', url: openlibraryIsbnUrl(isbn, contact), basis: 'id' }]
-  }
-  if (reportNumber !== undefined && reportNumber !== '') {
-    return [{ source: 'datacite', url: dataciteQueryUrl(reportNumber, contact), basis: 'search' }]
-  }
-  if (title !== undefined && title !== '') {
-    return [
-      { source: 'crossref', url: crossrefSearchUrl(title, 5, contact), basis: 'search' },
-      { source: 'openalex', url: openalexSearchUrl(title, 5, contact), basis: 'search' },
-      { source: 'arxiv', url: arxivSearchUrl(title, 5, contact), basis: 'search' },
-    ]
-  }
-  return []
-}
-
 /**
  * Query the registries for one identity.
  *
@@ -387,7 +312,7 @@ export async function lookupRecords(identity: LookupIdentity, options: LookupOpt
   const contact = options.mailto === undefined && options.registryBaseUrls === undefined
     ? undefined
     : { mailto: options.mailto, registryBaseUrls: options.registryBaseUrls }
-  const tasks = tasksFor(identity, { mailto: options.mailto, registryBaseUrls: options.registryBaseUrls })
+  const tasks: readonly RegistryTaskDescriptor[] = planRegistryTasks(identity, contact)
   if (tasks.length === 0) return { records: [], errors: [], timedOut: false, answered: [] }
 
   const fetcher = options.fetcher ?? defaultFetcher
@@ -415,7 +340,7 @@ export async function lookupRecords(identity: LookupIdentity, options: LookupOpt
     signal: lookupController.signal,
   }
 
-  const run = async (task: SourceTask): Promise<{ source: SourceId; records?: SourceRecord[]; error?: unknown }> => {
+  const run = async (task: RegistryTaskDescriptor): Promise<{ source: SourceId; records?: SourceRecord[]; error?: unknown }> => {
     try {
       if (task.pmcid !== undefined) {
         const searchBody = await fetchText(task.url, fetchOptions)

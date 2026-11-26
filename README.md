@@ -300,13 +300,30 @@ All plain JSON and Markdown, so they can be committed with the manuscript and di
 - Private mode is opt-in and disables all outbound registry requests for capture, `ref_verify`, `/refs verify`, re-verification, and non-manual promotion, so no titles or identifiers are sent. Capture still saves entries as manual and marks them **not verified**; manual confirmation or `--manual` promotion remains available. It does not claim those references were registry-checked.
 - Annotations use the model already configured in the session; the plugin holds no API key of its own. No telemetry. The library is a local file.
 
+## MCP server
+
+The package also installs a stdio MCP server as `refkeeper-mcp`. It exposes `ref_extract`, `ref_verify`, and `ref_export`; the service is stateless and does not read or write the workspace `refs/` files. `ref_export` renders only records supplied in the tool request. `ref_verify` sends the supplied claim to registries unless privacy mode is enabled; set `REFKEEPER_PRIVATE_MODE=1` in the MCP server environment, or pass `privateMode: true` on a `ref_verify` call. In private mode no registry requests are made and no claim is verified.
+
+Example MCP client configuration:
+
+```json
+{
+  "mcpServers": {
+    "refkeeper": {
+      "command": "refkeeper-mcp",
+      "env": { "REFKEEPER_PRIVATE_MODE": "1" }
+    }
+  }
+}
+```
+
 ## Development
 
 ```sh
 npm ci
 npm test          # vitest
 npm run typecheck
-npm run build     # tsdown for the host bundle, then the client bundle
+npm run build     # tsdown for the host, public core, and MCP entry, then client bundle
 ```
 
 `tsdown` clears `lib/`, so run the client bundle afterwards. Node 22 or newer.
@@ -317,4 +334,4 @@ What changed in each release, and why, is in [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+The project is MIT. The stdio MCP server uses `@modelcontextprotocol/server` (Apache-2.0); see [LICENSE](LICENSE) and the dependency's Apache-2.0 license and NOTICE.

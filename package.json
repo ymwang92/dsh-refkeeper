@@ -25,6 +25,9 @@
   "icon": "./docs/images/icon.png",
   "main": "./lib/index.js",
   "types": "./lib/index.d.ts",
+  "bin": {
+    "refkeeper-mcp": "./lib/mcp.js"
+  },
   "exports": {
     ".": {
       "types": "./lib/index.d.ts",
@@ -120,5 +123,9 @@
     "tsdown": "^0.23.3",
     "typescript": "^5.9.0",
     "vitest": "^4.1.8"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.4.0",
+    "zod": "^4.2.0"
   }
 }

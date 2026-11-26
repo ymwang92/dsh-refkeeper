@@ -1,71 +1,46 @@
-/**
- * Types for the verification stage (M2).
- *
- * The shape is deliberately record-in / report-out: no network type appears
- * here, so the judgement can be tested exhaustively against fixtures and the
- * HTTP clients can be tested separately by parsing canned payloads.
- */
-/** The known verification registries; plugin extensions may add other sources. */
-export declare const SOURCE_IDS: readonly ["crossref", "openalex", "arxiv", "datacite", "pubmed"];
-export type SourceId = (typeof SOURCE_IDS)[number] | (string & {});
-/** One work as a registry reported it, normalized to the fields we compare. */
-export interface SourceRecord {
-  readonly source: SourceId;
-  /** Registry's identifier for this record (DOI, arXiv id, OpenAlex id). */
-  readonly id: string;
-  readonly title: string;
-  /** Author names in the registry's order; only the first one is compared. */
-  readonly authors: readonly string[];
-  readonly year: number | undefined;
-  readonly container: string;
-  readonly doi: string;
-  /** Registry-native type string, kept for the report rather than mapped. */
-  readonly type: string;
+import { a as VerifyOutcome, c as ReasonCode, d as SourceRecord, f as VerificationReport, h as RegistryId, i as VerificationClaim, l as SOURCE_IDS, m as RegistryBaseUrls, n as LookupOptions, o as verifyCandidate, p as VerificationStatus, r as LookupResult, s as ConditionCheck, u as SourceId } from "./lookup-kamDa9zc.js";
+/** Optional contact and endpoint overrides for public registry URL construction. */
+export interface ContactOptions {
+  readonly mailto?: string | undefined;
+  readonly registryBaseUrls?: Partial<RegistryBaseUrls> | undefined;
+}
+export declare function crossrefDoiUrl(doi: string, options?: ContactOptions): string;
+export declare function crossrefSearchUrl(query: string, rows?: number, options?: ContactOptions): string;
+export declare function dataciteQueryUrl(query: string, options?: ContactOptions): string;
+export declare function openalexDoiUrl(doi: string, options?: ContactOptions): string;
+export declare function openalexSearchUrl(query: string, perPage?: number, options?: ContactOptions): string;
+export declare function arxivSearchUrl(query: string, maxResults?: number, options?: ContactOptions): string;
+/** Exact arXiv lookup, using the documented id_list form rather than fuzzy search. */
+export declare function arxivIdUrl(arxivId: string, options?: ContactOptions): string;
+export declare function dataciteDoiUrl(doi: string, options?: ContactOptions): string;
+export declare function pubmedIdUrl(pmid: string, options?: ContactOptions): string;
+export declare function pmcSearchUrl(pmcid: string, options?: ContactOptions): string;
+export declare function pmcSummaryUrl(uid: string, options?: ContactOptions): string;
+export declare function openlibraryIsbnUrl(isbn: string, options?: ContactOptions): string;
+/** Identity fields accepted by the host-independent registry route planner. */
+export interface LookupIdentity {
+  readonly doi?: string | undefined;
+  readonly arxivId?: string | undefined;
+  readonly pmid?: string | undefined;
+  readonly pmcid?: string | undefined;
+  readonly reportNumber?: string | undefined;
+  readonly isbn?: string | undefined;
+  readonly url?: string | undefined;
+  readonly title?: string | undefined;
+}
+export type RegistryTaskBasis = 'doi' | 'search' | 'id';
+/** Pure URL work descriptor. It contains no fetch, cache, or transport callback. */
+export interface RegistryTaskDescriptor {
+  readonly source: RegistryId;
   readonly url: string;
-  /**
-   * Bibliographic detail the registries also publish.
-   *
-   * Only the four compared fields used to be parsed, so an entry captured from
-   * a bare DOI reached the panel's detail form with nothing but its title —
-   * verification "had" the metadata and then threw it away. These stay optional
-   * so a registry that omits them changes nothing.
-   */
-  readonly volume?: string | undefined;
-  readonly issue?: string | undefined;
-  readonly pages?: string | undefined;
-  readonly publisher?: string | undefined;
-  readonly language?: string | undefined;
+  readonly basis: RegistryTaskBasis;
+  readonly pmcid?: string | undefined;
 }
-/** Why a record failed to earn a place in the main table. */
-export type ReasonCode = 'no-identity' | 'no-source-hit' | 'source-error' | 'ambiguous-record' | 'title-mismatch' | 'year-mismatch' | 'author-mismatch' | 'timeout';
-/** Outcome of one condition, with the values that produced it. */
-export interface ConditionCheck {
-  readonly pass: boolean;
-  /** Candidate-side value, already normalized for display. */
-  readonly ours: string;
-  /** Registry-side value of the same field. */
-  readonly theirs: string;
-  /** 0..1 where a similarity is meaningful; -1 otherwise. */
-  readonly score: number;
-}
-/** Where a candidate ends up after verification. */
-export type VerificationStatus = 'verified' | 'warning' | 'unverified' | 'quarantined';
-/** The full verification verdict for one candidate. */
-export interface VerificationReport {
-  readonly status: VerificationStatus;
-  readonly title: ConditionCheck;
-  readonly year: ConditionCheck;
-  readonly firstAuthor: ConditionCheck;
-  /** How many of the three conditions passed (0..3). */
-  readonly passed: number;
-  /** Registries that returned at least one record. */
-  readonly sources: readonly SourceId[];
-  /** Registry of the record the verdict was computed against. */
-  readonly matchedSource?: SourceId | undefined;
-  /** True when at least one source errored or timed out. */
-  readonly partial: boolean;
-  readonly reasons: readonly ReasonCode[];
-}
+/**
+ * Plan registry work for one identity. This is deliberately pure: network,
+ * timeout, retry, cache and response parsing behavior belongs to verify.
+ */
+export declare function planRegistryTasks(identity: LookupIdentity, options?: ContactOptions): readonly RegistryTaskDescriptor[];
 /**
  * Pass 1 extraction: identifiers that pin one work without parsing prose.
  *
@@ -491,4 +466,4 @@ export declare function renderCslJson(refs: readonly StoredReference[]): string;
 export type ExportFormat = 'bibtex' | 'ris' | 'csl-json';
 export declare const EXPORT_EXTENSIONS: Record<ExportFormat, string>;
 export declare function renderExport(format: ExportFormat, refs: readonly StoredReference[]): string;
-export type { QuarantineState, RefAuthor, RefType, StoreState, StoredReference };
+export { ConditionCheck, type LookupOptions, type LookupResult, type QuarantineState, ReasonCode, type RefAuthor, type RefType, SOURCE_IDS, SourceId, SourceRecord, type StoreState, type StoredReference, type VerificationClaim, VerificationReport, VerificationStatus, type VerifyOutcome, verifyCandidate };

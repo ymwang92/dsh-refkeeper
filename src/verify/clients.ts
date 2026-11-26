@@ -7,57 +7,26 @@
  * failing fixture test instead of a runtime surprise during a capture.
  */
 
-import { DEFAULT_REGISTRY_BASE_URLS, type RegistryId, type RegistryBaseUrls } from '../core/registry-settings.ts'
 import { formatAuthorName } from '../core/text.ts'
 import type { SourceId, SourceRecord } from './types.ts'
+export {
+  arxivIdUrl,
+  arxivSearchUrl,
+  crossrefDoiUrl,
+  crossrefSearchUrl,
+  dataciteDoiUrl,
+  dataciteQueryUrl,
+  openalexDoiUrl,
+  openalexSearchUrl,
+  openlibraryIsbnUrl,
+  pmcSearchUrl,
+  pmcSummaryUrl,
+  pubmedIdUrl,
+} from '../core/registry-urls.ts'
+export type { ContactOptions } from '../core/registry-urls.ts'
 
 /** Registries, in the order the verifier should try them. */
 export const SOURCE_ORDER: readonly SourceId[] = ['crossref', 'openalex', 'arxiv', 'datacite', 'pubmed', 'openlibrary']
-
-/**
- * Optional `mailto` for the polite pool.
- *
- * Deliberately not a hardcoded address: inventing one (the earlier
- * `refkeeper@example.invalid`) is a worse citizen than omitting it, and the
- * registries treat an absent `mailto` as "slower pool", not "reject".
- */
-export interface ContactOptions {
-  readonly mailto?: string | undefined
-  readonly registryBaseUrls?: Partial<RegistryBaseUrls> | undefined
-}
-
-function registryBase(options: ContactOptions | undefined, id: RegistryId): string {
-  const candidate = options?.registryBaseUrls?.[id]
-  if (typeof candidate === 'string') {
-    try {
-      const parsed = new URL(candidate)
-      if ((parsed.protocol === 'http:' || parsed.protocol === 'https:') && parsed.hostname !== '' && parsed.username === '' && parsed.password === '' && parsed.search === '' && parsed.hash === '') {
-        return `${parsed.origin}${parsed.pathname.replace(/\/+$/, '')}`
-      }
-    } catch {
-      // Invalid direct options fall back to the compiled-in endpoint. Persisted settings
-      // are validated at their boundary and produce a visible warning there.
-    }
-  }
-  return DEFAULT_REGISTRY_BASE_URLS[id]
-}
-
-function registryEndpoint(options: ContactOptions | undefined, id: RegistryId, path: string): string {
-  return `${registryBase(options, id).replace(/\/+$/, '')}/${path.replace(/^\/+/, '')}`
-}
-
-function withMailto(url: string, options: ContactOptions | undefined): string {
-  const mailto = options?.mailto?.trim()
-  if (mailto === undefined || mailto === '') return url
-  const separator = url.includes('?') ? '&' : '?'
-  return `${url}${separator}mailto=${encodeURIComponent(mailto)}`
-}
-
-function withPubMedEmail(url: string, options: ContactOptions | undefined): string {
-  const mailto = options?.mailto?.trim()
-  if (mailto === undefined || mailto === '') return url
-  return `${url}&email=${encodeURIComponent(mailto)}`
-}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
@@ -98,26 +67,6 @@ function crossrefYear(issued: unknown): number | undefined {
   const first = parts[0]
   if (!Array.isArray(first) || first.length === 0) return undefined
   return yearOf(first[0])
-}
-
-/* ------------------------------------------------------------------ Crossref */
-
-export function crossrefDoiUrl(doi: string, options?: ContactOptions): string {
-  return withMailto(registryEndpoint(options, 'crossref', `works/${encodeURIComponent(doi)}`), options)
-}
-
-export function crossrefSearchUrl(query: string, rows = 5, options?: ContactOptions): string {
-  return withMailto(
-    `${registryEndpoint(options, 'crossref', 'works')}?query.bibliographic=${encodeURIComponent(query)}&rows=${String(rows)}&select=DOI,title,author,issued,container-title,type,URL,volume,issue,page,publisher,language`,
-    options,
-  )
-}
-
-export function dataciteQueryUrl(query: string, options?: ContactOptions): string {
-  return withMailto(
-    `${registryEndpoint(options, 'datacite', 'dois')}?query=${encodeURIComponent(query)}&page[size]=5`,
-    options,
-  )
 }
 
 /** One item from `message.items[]` or `message` for a single-DOI lookup. */
@@ -173,19 +122,6 @@ export function parseCrossrefSearch(raw: unknown): SourceRecord[] {
   })
 }
 
-/* ------------------------------------------------------------------ OpenAlex */
-
-export function openalexDoiUrl(doi: string, options?: ContactOptions): string {
-  return withMailto(registryEndpoint(options, 'openalex', `works/doi:${encodeURIComponent(doi)}`), options)
-}
-
-export function openalexSearchUrl(query: string, perPage = 5, options?: ContactOptions): string {
-  return withMailto(
-    `${registryEndpoint(options, 'openalex', 'works')}?search=${encodeURIComponent(query)}&per-page=${String(perPage)}`,
-    options,
-  )
-}
-
 export function parseOpenAlexWork(raw: unknown): SourceRecord | undefined {
   if (!isRecord(raw)) return undefined
   const title = (typeof raw['title'] === 'string' ? raw['title'] : typeof raw['display_name'] === 'string' ? raw['display_name'] : '').trim()
@@ -233,26 +169,6 @@ export function parseOpenAlexSearch(raw: unknown): SourceRecord[] {
   })
 }
 
-/* --------------------------------------------------------------------- arXiv */
-
-export function arxivSearchUrl(query: string, maxResults = 5, options?: ContactOptions): string {
-  // Callers may pass a bare string or an arXiv field query (`ti:`, `au:`);
-  // prefixing `all:` twice would return nothing.
-  const scoped = /^[a-z]+:/u.test(query) ? query : `all:${query}`
-  return `${registryEndpoint(options, 'arxiv', 'api/query')}?search_query=${encodeURIComponent(scoped)}&max_results=${String(maxResults)}`
-}
-
-/**
- * Exact arXiv lookup.
- *
- * `search_query=all:<id>` goes through the fuzzy text index and can return the
- * wrong paper; `id_list` is the documented exact form.
- */
-export function arxivIdUrl(arxivId: string, options?: ContactOptions): string {
-  const bare = arxivId.replace(/^arxiv:/iu, '').replace(/v\d+$/u, '')
-  return `${registryEndpoint(options, 'arxiv', 'api/query')}?id_list=${encodeURIComponent(bare)}&max_results=1`
-}
-
 function xmlText(block: string, tag: string): string {
   const match = new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`, 'u').exec(block)
   if (match === null) return ''
@@ -298,12 +214,6 @@ export function parseArxivFeed(xml: string): SourceRecord[] {
       },
     ]
   })
-}
-
-/* ------------------------------------------------------------------ DataCite */
-
-export function dataciteDoiUrl(doi: string, options?: ContactOptions): string {
-  return registryEndpoint(options, 'datacite', `dois/${encodeURIComponent(doi)}`)
 }
 
 export function parseDataciteWork(raw: unknown): SourceRecord | undefined {
@@ -375,29 +285,6 @@ function jsonEnvelope(source: SourceId, body: string): Record<string, unknown> {
   }
   if (!isRecord(raw)) throw new SourceBodyError(source, 'body is not a JSON object')
   return raw
-}
-
-export function pubmedIdUrl(pmid: string, options?: ContactOptions): string {
-  // Built like the DOI URL helpers: an identifier that cannot resolve is a
-  // lookup that comes back empty, not a thrown error. Throwing here aborted
-  // the whole verification — and with it the save — when a user typed a
-  // PMCID into the PMID box.
-  return withPubMedEmail(`${registryEndpoint(options, 'pubmed', 'entrez/eutils/esummary.fcgi')}?db=pubmed&id=${encodeURIComponent(pmid)}&retmode=json&tool=dsh-refkeeper`, options)
-}
-
-export function pmcSearchUrl(pmcid: string, options?: ContactOptions): string {
-  return withPubMedEmail(`${registryEndpoint(options, 'pubmed', 'entrez/eutils/esearch.fcgi')}?db=pmc&term=${encodeURIComponent(`${pmcid.toUpperCase()}[pmc]`)}&retmode=json&tool=dsh-refkeeper`, options)
-}
-
-export function pmcSummaryUrl(uid: string, options?: ContactOptions): string {
-  return withPubMedEmail(`${registryEndpoint(options, 'pubmed', 'entrez/eutils/esummary.fcgi')}?db=pmc&id=${encodeURIComponent(uid)}&retmode=json&tool=dsh-refkeeper`, options)
-}
-
-export function openlibraryIsbnUrl(isbn: string, options?: ContactOptions): string {
-  return withMailto(
-    `${registryEndpoint(options, 'openlibrary', 'api/books')}?bibkeys=${encodeURIComponent(`ISBN:${isbn}`)}&format=json&jscmd=data`,
-    options,
-  )
 }
 
 function cleanPubMedTitle(value: unknown): string {

@@ -1,0 +1,99 @@
+import { spawn } from 'node:child_process'
+import { createInterface } from 'node:readline'
+import { describe, expect, it } from 'vitest'
+import { LATEST_PROTOCOL_VERSION } from '@modelcontextprotocol/server'
+import { fileURLToPath } from 'node:url'
+
+const mcpEntry = fileURLToPath(new URL('../lib/mcp.js', import.meta.url))
+
+type RpcMessage = {
+  readonly id?: number | string
+  readonly result?: unknown
+  readonly error?: { readonly message?: string }
+}
+
+describe('stdio MCP server', () => {
+  it('initializes, lists tools, and extracts a candidate over JSON-RPC', async () => {
+    const child = spawn(process.execPath, [mcpEntry], {
+      cwd: process.env.TMPDIR ?? '/tmp',
+      env: { ...process.env, REFKEEPER_PRIVATE_MODE: '1' },
+      stdio: ['pipe', 'pipe', 'pipe'],
+    })
+    const lines = createInterface({ input: child.stdout })
+    let stderr = ''
+    child.stderr.setEncoding('utf8').on('data', (chunk: string) => { stderr += chunk })
+
+    const request = (id: number, method: string, params: unknown): Promise<RpcMessage> => new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        lines.off('line', onLine)
+        reject(new Error(`Timed out waiting for ${method}. stderr=${stderr}`))
+      }, 15_000)
+      const onLine = (line: string) => {
+        let message: RpcMessage
+        try { message = JSON.parse(line) as RpcMessage } catch { return }
+        if (message.id !== id) return
+        clearTimeout(timeout)
+        lines.off('line', onLine)
+        resolve(message)
+      }
+      lines.on('line', onLine)
+      child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`)
+    })
+
+    try {
+      const initialized = await request(1, 'initialize', {
+        protocolVersion: LATEST_PROTOCOL_VERSION,
+        capabilities: {},
+        clientInfo: { name: 'refkeeper-smoke-test', version: '1.0.0' },
+      })
+      expect(initialized.error).toBeUndefined()
+      expect(initialized.result).toBeDefined()
+      child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })}\n`)
+
+      const listed = await request(2, 'tools/list', {})
+      const result = listed.result as { readonly tools?: readonly { readonly name: string }[] }
+      expect(result.tools?.map((tool) => tool.name)).toEqual(['ref_extract', 'ref_verify', 'ref_export'])
+
+      const called = await request(3, 'tools/call', {
+        name: 'ref_extract',
+        arguments: { text: 'See https://doi.org/10.1234/mcp-smoke for details.' },
+      })
+      const callResult = called.result as { readonly content?: readonly { readonly text?: string }[] }
+      const text = callResult.content?.[0]?.text
+      expect(text).toBeTypeOf('string')
+      expect(text).toContain('10.1234/mcp-smoke')
+
+      const verified = await request(4, 'tools/call', {
+        name: 'ref_verify',
+        arguments: { title: 'Private mode smoke', privateMode: false },
+      })
+      const verificationText = (verified.result as { readonly content?: readonly { readonly text?: string }[] }).content?.[0]?.text
+      expect(verificationText).toContain('"privateMode": true')
+
+      const now = '2026-11-26T00:00:00.000Z'
+      const exported = await request(5, 'tools/call', {
+        name: 'ref_export',
+        arguments: {
+          format: 'bibtex',
+          references: [{
+            id: 'mcp-export-smoke',
+            type: 'journalArticle',
+            title: 'MCP Export Smoke',
+            authors: [{ family: 'Example', given: 'A.', sequence: 1 }],
+            identifiers: {},
+            provenance: { capturedAt: now },
+            verification: { status: 'manual' },
+            addedAt: now,
+            updatedAt: now,
+          }],
+        },
+      })
+      const exportText = (exported.result as { readonly content?: readonly { readonly text?: string }[] }).content?.[0]?.text
+      expect(exportText).toContain('@article')
+      expect(exportText).toContain('MCP Export Smoke')
+    } finally {
+      child.kill('SIGTERM')
+      lines.close()
+    }
+  }, 30_000)
+})

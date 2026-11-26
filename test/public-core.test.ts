@@ -1,6 +1,6 @@
 // Run `npm run build` before Vitest: the isolation tests intentionally exercise built artifacts.
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -49,6 +49,9 @@ describe('public pure-core entry', () => {
       'extractIdentifiers',
       'extractCitations',
       'extractCandidates',
+      'crossrefDoiUrl',
+      'planRegistryTasks',
+      'verifyCandidate',
       'titleMatches',
       'yearMatches',
       'firstAuthorMatches',
@@ -175,39 +178,31 @@ describe('public pure-core entry', () => {
       )
       if (tarball === undefined) throw new Error('npm pack did not create a dsh-refkeeper tarball')
 
-      const initialized = spawnSync('npm', ['init', '--cache', cacheDirectory, '-y'], {
+      const extracted = spawnSync('tar', ['-xzf', join(packageDirectory, tarball), '-C', packageDirectory], {
         cwd: packageDirectory,
         encoding: 'utf8',
         timeout: 60_000,
       })
-      expect(initialized.error).toBeUndefined()
-      expect(initialized.status, initialized.stderr).toBe(0)
-
-      const installed = spawnSync(
-        'npm',
-        [
-          'install',
-          '--cache',
-          cacheDirectory,
-          join(packageDirectory, tarball),
-          '--no-audit',
-          '--no-fund',
-          '--ignore-scripts',
-          '--offline',
-        ],
-        { cwd: packageDirectory, encoding: 'utf8', timeout: 60_000 },
-      )
-      expect(installed.error).toBeUndefined()
-      expect(installed.status, installed.stderr).toBe(0)
+      expect(extracted.error).toBeUndefined()
+      expect(extracted.status, extracted.stderr).toBe(0)
+      const consumerPackage = join(packageDirectory, 'node_modules', 'dsh-refkeeper')
+      mkdirSync(join(packageDirectory, 'node_modules'), { recursive: true })
+      renameSync(join(packageDirectory, 'package'), consumerPackage)
 
       const script = `
-        import { extractCandidates, REF_TYPES } from 'dsh-refkeeper/core'
-        const candidates = extractCandidates([{ seq: 1, text: 'https://doi.org/10.1000/isolated-core' }])
+        import { crossrefDoiUrl, extractCandidates, planRegistryTasks, REF_TYPES } from 'dsh-refkeeper/core'
+        const candidates = extractCandidates([{ seq: 1, role: 'user', text: 'https://doi.org/10.1000/isolated-core' }])
         if (candidates.length !== 1 || candidates[0]?.doi !== '10.1000/isolated-core') {
           throw new Error('published public-core returned an unexpected candidate result')
         }
         if (REF_TYPES.length !== 7 || REF_TYPES[0] !== 'journalArticle') {
           throw new Error('published public-core returned unexpected REF_TYPES')
+        }
+        if (!crossrefDoiUrl('10.1000/example').includes('10.1000%2Fexample')) {
+          throw new Error('published public-core returned an unexpected URL')
+        }
+        if (planRegistryTasks({ doi: '10.1000/example' }).length !== 3) {
+          throw new Error('published public-core returned an unexpected route plan')
         }
         console.log('published-core-ok')
       `

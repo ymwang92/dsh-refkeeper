@@ -14,6 +14,10 @@ export * from './verify/match.ts'
 export * from './verify/judge.ts'
 export * from './verify/types.ts'
 export * from './export/index.ts'
+export * from './core/registry-urls.ts'
+export * from './core/registry-tasks.ts'
+export { verifyCandidate } from './verify/lookup.ts'
+export type { LookupOptions, LookupResult, VerificationClaim, VerifyOutcome } from './verify/lookup.ts'
 
 export { REF_TYPES } from './store/types.ts'
 export type {

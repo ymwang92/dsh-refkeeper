@@ -1,13 +1,5 @@
+import { t as LookupCache } from "./lookup-kamDa9zc.js";
 import { Context } from "@deepseek-ai/cordis";
-/** Tiny TTL cache keyed by URL; only successful responses are stored. */
-declare class LookupCache {
-  private readonly entries;
-  private readonly ttlMs;
-  constructor(ttlMs?: number);
-  get(url: string, now: number): string | undefined;
-  set(url: string, body: string, now: number): void;
-  get size(): number;
-}
 /** Package identity used by diagnostics and the client registrant label. */
 export declare const verifyCache: LookupCache;
 /** Cordis service key this plugin provides. */
