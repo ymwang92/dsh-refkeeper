@@ -304,18 +304,25 @@ All plain JSON and Markdown, so they can be committed with the manuscript and di
 
 The package also installs a stdio MCP server as `refkeeper-mcp`. It exposes `ref_extract`, `ref_verify`, and `ref_export`; the service is stateless and does not read or write the workspace `refs/` files. `ref_export` renders only records supplied in the tool request. `ref_verify` sends the supplied claim to registries unless privacy mode is enabled; set `REFKEEPER_PRIVATE_MODE=1` in the MCP server environment, or pass `privateMode: true` on a `ref_verify` call. In private mode no registry requests are made and no claim is verified.
 
-Example MCP client configuration:
+The server uses stdio. Add this entry to the MCP config for your client (merge it into an existing `mcpServers` object rather than replacing other servers):
 
 ```json
 {
   "mcpServers": {
     "refkeeper": {
-      "command": "refkeeper-mcp",
+      "command": "npx",
+      "args": ["-y", "--package=dsh-refkeeper", "refkeeper-mcp"],
       "env": { "REFKEEPER_PRIVATE_MODE": "1" }
     }
   }
 }
 ```
+
+- **Claude Desktop:** macOS `~/Library/Application Support/Claude/claude_desktop_config.json`; Windows `%APPDATA%\Claude\claude_desktop_config.json`.
+- **Claude Code:** project-level `.mcp.json` in the repository root.
+- **Cursor:** project-level `.cursor/mcp.json`.
+
+For a local checkout instead of `npx`, set `command` to `node` and `args` to `["/absolute/path/to/dsh-refkeeper/lib/mcp.js"]`. The package requires Node `^22.19.0` or `>=24.0.0`. The automated smoke test exercises stdio JSON-RPC initialization and tool discovery; it does not launch client GUIs.
 
 ## Development
 

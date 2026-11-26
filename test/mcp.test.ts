@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { describe, expect, it } from 'vitest'
 import { LATEST_PROTOCOL_VERSION } from '@modelcontextprotocol/server'
@@ -13,6 +14,11 @@ type RpcMessage = {
 }
 
 describe('stdio MCP server', () => {
+  it('exports a side-effect-free public MCP entry', async () => {
+    const entry = await import('dsh-refkeeper/mcp')
+    expect(entry.createRefkeeperMcpServer).toBeTypeOf('function')
+  })
+
   it('initializes, lists tools, and extracts a candidate over JSON-RPC', async () => {
     const child = spawn(process.execPath, [mcpEntry], {
       cwd: process.env.TMPDIR ?? '/tmp',
@@ -48,6 +54,9 @@ describe('stdio MCP server', () => {
       })
       expect(initialized.error).toBeUndefined()
       expect(initialized.result).toBeDefined()
+      const initializedResult = initialized.result as { readonly serverInfo?: { readonly version?: string } }
+      const packageJson = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string }
+      expect(initializedResult.serverInfo?.version).toBe(packageJson.version)
       child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })}\n`)
 
       const listed = await request(2, 'tools/list', {})

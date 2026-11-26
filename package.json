@@ -38,6 +38,10 @@
       "types": "./lib/public-core.d.ts",
       "default": "./lib/public-core.js"
     },
+    "./mcp": {
+      "types": "./lib/mcp.d.ts",
+      "default": "./lib/mcp.js"
+    },
     "./package.json": "./package.json",
     "./locale/*.json": "./locale/*.json"
   },

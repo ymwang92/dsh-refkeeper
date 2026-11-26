@@ -1,4 +1,5 @@
 import { McpServer } from '@modelcontextprotocol/server'
+import packageJson from '../../package.json'
 import { z } from 'zod'
 import { extractCandidates } from '../core/candidates.ts'
 import { renderExport } from '../export/index.ts'
@@ -109,7 +110,7 @@ function textResult(value: unknown) {
 export function createRefkeeperMcpServer(options: RefkeeperMcpOptions = {}): McpServer {
   const envPrivateMode = /^(1|true|yes)$/iu.test(process.env.REFKEEPER_PRIVATE_MODE ?? '')
   const privateMode = options.privateMode === true || envPrivateMode
-  const server = new McpServer({ name: 'dsh-refkeeper', version: '0.1.8' })
+  const server = new McpServer({ name: 'dsh-refkeeper', version: packageJson.version })
 
   server.registerTool('ref_extract', {
     description: 'Extract bibliographic candidates from supplied text. Offline; does not read or write the workspace library.',

@@ -13,6 +13,7 @@
     "allowImportingTsExtensions": true,
     "types": ["node"],
     "verbatimModuleSyntax": true,
+    "resolveJsonModule": true,
     "isolatedModules": true
   },
   "include": ["src"]

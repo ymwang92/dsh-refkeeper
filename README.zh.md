@@ -299,18 +299,25 @@ refs/exports/           默认导出目录
 
 npm 包同时提供 stdio MCP 命令 `refkeeper-mcp`，包含 `ref_extract`、`ref_verify` 和 `ref_export`。服务无状态，不读取或写入工作区的 `refs/` 文件；`ref_export` 只格式化工具调用提供的记录。`ref_verify` 默认会把请求中的声明发给注册表；可在 MCP 服务环境设置 `REFKEEPER_PRIVATE_MODE=1`，或在 `ref_verify` 请求中传 `privateMode: true`。隐私模式不会发送注册表请求，也不会声称核验成功。
 
-客户端配置示例：
+服务使用 stdio。把以下配置合并到相应客户端已有的 `mcpServers` 对象中，不要覆盖其他服务：
 
 ```json
 {
   "mcpServers": {
     "refkeeper": {
-      "command": "refkeeper-mcp",
+      "command": "npx",
+      "args": ["-y", "--package=dsh-refkeeper", "refkeeper-mcp"],
       "env": { "REFKEEPER_PRIVATE_MODE": "1" }
     }
   }
 }
 ```
+
+- **Claude Desktop：** macOS：`~/Library/Application Support/Claude/claude_desktop_config.json`；Windows：`%APPDATA%\Claude\claude_desktop_config.json`。
+- **Claude Code：** 项目级配置文件为仓库根目录下的 `.mcp.json`。
+- **Cursor：** 项目级配置文件为 `.cursor/mcp.json`。
+
+本地检出时，可将 `command` 设为 `node`，并将 `args` 设为 `["/absolute/path/to/dsh-refkeeper/lib/mcp.js"]`。本包要求 Node `^22.19.0` 或 `>=24.0.0`。自动化冒烟测试覆盖 stdio JSON-RPC 初始化和工具发现，不会启动这些客户端的 GUI。
 
 ## 开发
 
