@@ -1,11 +1,14 @@
 import { n as LookupOptions } from "./lookup-kamDa9zc.js";
 import { McpServer } from "@modelcontextprotocol/server";
+export declare function resolveLibraryDirectory(args?: readonly string[], env?: NodeJS.ProcessEnv, cwd?: string, home?: string): string;
 interface RefkeeperMcpOptions {
   /** Forces private mode on for every verification in this server process. */
   readonly privateMode?: boolean;
+  /** Optional workspace root for the shared refs/ library. */
+  readonly libraryDir?: string;
   /** Injectable lookup options for embedders and deterministic tests. */
   readonly lookupOptions?: Omit<LookupOptions, 'privateMode'>;
 }
-/** Create a stateless server: tools operate only on caller-supplied content. */
+/** Create the MCP server with an optional workspace-backed reference library. */
 export declare function createRefkeeperMcpServer(options?: RefkeeperMcpOptions): McpServer;
 export type { RefkeeperMcpOptions };

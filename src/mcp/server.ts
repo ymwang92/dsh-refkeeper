@@ -1,8 +1,13 @@
+import { homedir } from 'node:os'
+import { resolve } from 'node:path'
 import { McpServer } from '@modelcontextprotocol/server'
 import packageJson from '../../package.json'
 import { z } from 'zod'
+import { saveFromPayload } from '../host/store-command.ts'
 import { extractCandidates } from '../core/candidates.ts'
 import { renderExport } from '../export/index.ts'
+import { loadQuarantine, loadStore } from '../store/io.ts'
+import type { StoredReference } from '../store/types.ts'
 import { verifyCandidate } from '../verify/lookup.ts'
 import type { LookupOptions } from '../verify/lookup.ts'
 
@@ -95,9 +100,89 @@ const verifyInputSchema = z.object({
   privateMode: z.boolean().optional(),
 }).strict()
 
+const libraryListInputSchema = z.object({
+  status: z.enum(['verified', 'manual', 'quarantined']).optional(),
+  idPrefix: z.string().min(1).max(500).optional(),
+}).strict()
+
+const libraryGetInputSchema = z.object({
+  id: z.string().min(1).max(1000),
+}).strict()
+
+const librarySaveInputSchema = z.object({
+  title: z.string().trim().min(1).max(4000),
+  authors: z.array(z.string().trim().min(1).max(1000)).max(100).optional(),
+  year: z.number().int().optional(),
+  doi: z.string().trim().min(1).max(1000).optional(),
+  arxivId: z.string().trim().min(1).max(1000).optional(),
+  pmid: z.string().trim().min(1).max(1000).optional(),
+  pmcid: z.string().trim().min(1).max(1000).optional(),
+  isbn: z.string().trim().min(1).max(1000).optional(),
+  reportNumber: z.string().trim().min(1).max(1000).optional(),
+  containerTitle: z.string().trim().min(1).max(4000).optional(),
+  publisher: z.string().trim().min(1).max(4000).optional(),
+  publisherPlace: z.string().trim().min(1).max(1000).optional(),
+  pages: z.string().trim().min(1).max(1000).optional(),
+  volume: z.string().trim().min(1).max(1000).optional(),
+  issue: z.string().trim().min(1).max(1000).optional(),
+  language: z.string().trim().min(1).max(100).optional(),
+  url: z.string().trim().min(1).max(8000).optional(),
+  type: refTypeSchema.optional(),
+  note: z.string().max(20_000).optional(),
+}).strict()
+
+export function resolveLibraryDirectory(
+  args: readonly string[] = [],
+  env: NodeJS.ProcessEnv = process.env,
+  cwd = process.cwd(),
+  home = homedir(),
+): string {
+  let cliDirectory: string | undefined
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index]
+    if (arg === undefined) continue
+    if (arg === '--library') {
+      const value = args[index + 1]
+      if (value === undefined || value.trim() === '' || value.startsWith('--')) {
+        throw new Error('--library requires a directory path')
+      }
+      if (cliDirectory !== undefined) throw new Error('--library may be specified only once')
+      cliDirectory = value
+      index += 1
+      continue
+    }
+    if (arg.startsWith('--library=')) {
+      const value = arg.slice('--library='.length)
+      if (value.trim() === '') throw new Error('--library requires a directory path')
+      if (cliDirectory !== undefined) throw new Error('--library may be specified only once')
+      cliDirectory = value
+      continue
+    }
+    throw new Error(`Unknown MCP option: ${arg}`)
+  }
+
+  const configured = env['REFKEEPER_LIBRARY_DIR']?.trim()
+  const directory = cliDirectory ?? (configured ? configured : resolve(home, '.dsh-refkeeper'))
+  return resolve(cwd, directory)
+}
+
+function summaryOf(reference: StoredReference, status: string) {
+  return {
+    id: reference.id,
+    status,
+    type: reference.type,
+    title: reference.title,
+    authors: reference.authors,
+    ...(reference.year !== undefined ? { year: reference.year } : {}),
+    identifiers: reference.identifiers,
+  }
+}
+
 export interface RefkeeperMcpOptions {
   /** Forces private mode on for every verification in this server process. */
   readonly privateMode?: boolean
+  /** Optional workspace root for the shared refs/ library. */
+  readonly libraryDir?: string
   /** Injectable lookup options for embedders and deterministic tests. */
   readonly lookupOptions?: Omit<LookupOptions, 'privateMode'>
 }
@@ -106,10 +191,13 @@ function textResult(value: unknown) {
   return { content: [{ type: 'text' as const, text: JSON.stringify(value, null, 2) }] }
 }
 
-/** Create a stateless server: tools operate only on caller-supplied content. */
+/** Create the MCP server with an optional workspace-backed reference library. */
 export function createRefkeeperMcpServer(options: RefkeeperMcpOptions = {}): McpServer {
   const envPrivateMode = /^(1|true|yes)$/iu.test(process.env.REFKEEPER_PRIVATE_MODE ?? '')
   const privateMode = options.privateMode === true || envPrivateMode
+  const libraryDir = options.libraryDir === undefined
+    ? resolveLibraryDirectory()
+    : resolve(options.libraryDir)
   const server = new McpServer({ name: 'dsh-refkeeper', version: packageJson.version })
 
   server.registerTool('ref_extract', {
@@ -144,6 +232,69 @@ export function createRefkeeperMcpServer(options: RefkeeperMcpOptions = {}): Mcp
     count: references.length,
     output: renderExport(format, references),
   }))
+
+  server.registerTool('ref_library_list', {
+    description: `List reference summaries from ${libraryDir}/refs/ and ${libraryDir}/refs/quarantine.json. Reads only; a missing library remains uncreated. Filter by stored status or ID prefix.`,
+    inputSchema: libraryListInputSchema,
+  }, async ({ status, idPrefix }) => {
+    const [store, quarantine] = await Promise.all([
+      loadStore(libraryDir),
+      loadQuarantine(libraryDir),
+    ])
+    const byId = new Map<string, { reference: StoredReference; status: string }>()
+    for (const reference of quarantine.entries) {
+      byId.set(reference.id, { reference, status: 'quarantined' })
+    }
+    for (const reference of store.state.references) {
+      byId.set(reference.id, { reference, status: reference.verification.status })
+    }
+    const prefix = idPrefix?.toLowerCase()
+    const references = [...byId.values()]
+      .filter((entry) => (status === undefined || entry.status === status)
+        && (prefix === undefined || entry.reference.id.toLowerCase().startsWith(prefix)))
+      .sort((left, right) => left.reference.id.localeCompare(right.reference.id))
+      .map((entry) => summaryOf(entry.reference, entry.status))
+    return textResult({ directory: libraryDir, count: references.length, references })
+  })
+
+  server.registerTool('ref_library_get', {
+    description: `Read one full reference, including verification and annotation, from ${libraryDir}/refs/ or refs/quarantine.json.`,
+    inputSchema: libraryGetInputSchema,
+  }, async ({ id }) => {
+    const [store, quarantine] = await Promise.all([
+      loadStore(libraryDir),
+      loadQuarantine(libraryDir),
+    ])
+    const reference = store.state.references.find((entry) => entry.id === id)
+    if (reference) {
+      return textResult({ directory: libraryDir, found: true, collection: 'refs', status: reference.verification.status, reference })
+    }
+    const quarantined = quarantine.entries.find((entry) => entry.id === id)
+    return quarantined
+      ? textResult({ directory: libraryDir, found: true, collection: 'quarantine', status: 'quarantined', reference: quarantined })
+      : textResult({ directory: libraryDir, found: false, id })
+  })
+
+  server.registerTool('ref_library_save', {
+    description: `Save one reference to ${libraryDir}/refs/ using the shared DSH store. This tool performs no registry requests and always records a manual, unverified status; call ref_verify separately if you want to review registry evidence. Private mode still allows this local write.`,
+    inputSchema: librarySaveInputSchema,
+  }, async (input) => {
+    const now = new Date().toISOString()
+    const { note, ...fields } = input
+    const payload = {
+      ...fields,
+      provenance: { capturedAt: now, trigger: 'tool' as const, scope: 'mcp' },
+      ...(note !== undefined && note.trim() !== ''
+        ? { annotation: { summary: note, source: 'user' as const, status: 'complete' as const, updatedAt: now } }
+        : {}),
+    }
+    const result = await saveFromPayload(payload, {
+      workspace: libraryDir,
+      allowManualConfirm: true,
+      privateMode,
+    })
+    return textResult({ directory: libraryDir, privateMode, result })
+  })
 
   return server
 }

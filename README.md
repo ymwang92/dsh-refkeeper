@@ -302,7 +302,9 @@ All plain JSON and Markdown, so they can be committed with the manuscript and di
 
 ## MCP server
 
-The package also installs a stdio MCP server as `refkeeper-mcp`. It exposes `ref_extract`, `ref_verify`, and `ref_export`; the service is stateless and does not read or write the workspace `refs/` files. `ref_export` renders only records supplied in the tool request. `ref_verify` sends the supplied claim to registries unless privacy mode is enabled; set `REFKEEPER_PRIVATE_MODE=1` in the MCP server environment, or pass `privateMode: true` on a `ref_verify` call. In private mode no registry requests are made and no claim is verified.
+The package also installs a stdio MCP server as `refkeeper-mcp`. It exposes `ref_extract`, `ref_verify`, `ref_export`, and the workspace-backed `ref_library_list`, `ref_library_get`, and `ref_library_save` tools. The library tools share the DSH `refs/` format. `ref_export` renders only records supplied in the tool request. `ref_library_save` never makes registry requests and always records an unverified/manual entry; `ref_verify` is a separate, explicit operation and does not promote a saved entry. In private mode, `ref_verify` makes no registry requests, but local library reads and writes remain available.
+
+The library directory defaults to `~/.dsh-refkeeper` (Windows: `%USERPROFILE%/.dsh-refkeeper`). Override it with `REFKEEPER_LIBRARY_DIR` or `--library <dir>`; the CLI option takes precedence over the environment variable. Read-only list/get calls do not create a missing directory; the first save creates it. To share a DSH workspace library, set the directory to that workspace root so MCP and DSH use the same `refs/` files.
 
 The server uses stdio. Add this entry to the MCP config for your client (merge it into an existing `mcpServers` object rather than replacing other servers):
 

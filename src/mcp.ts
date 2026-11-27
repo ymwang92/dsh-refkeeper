@@ -2,9 +2,9 @@
 import { realpathSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { StdioServerTransport } from '@modelcontextprotocol/server/stdio'
-import { createRefkeeperMcpServer } from './mcp/server.ts'
+import { createRefkeeperMcpServer, resolveLibraryDirectory } from './mcp/server.ts'
 
-export { createRefkeeperMcpServer } from './mcp/server.ts'
+export { createRefkeeperMcpServer, resolveLibraryDirectory } from './mcp/server.ts'
 export type { RefkeeperMcpOptions } from './mcp/server.ts'
 
 const isDirectExecution = (): boolean => {
@@ -18,6 +18,7 @@ const isDirectExecution = (): boolean => {
 }
 
 if (isDirectExecution()) {
-  const server = createRefkeeperMcpServer()
+  const libraryDir = resolveLibraryDirectory(process.argv.slice(2))
+  const server = createRefkeeperMcpServer({ libraryDir })
   await server.connect(new StdioServerTransport())
 }
