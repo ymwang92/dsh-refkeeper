@@ -335,9 +335,21 @@ npx -y --package=dsh-refkeeper refkeeper-mcp-http --host 127.0.0.1 --port 3001
 - **Claude Code：** stdio 可用项目 `.mcp.json` 或用户/本地作用域；HTTP 可运行 `claude mcp add --transport http refkeeper http://127.0.0.1:3001/mcp`。[官方文档](https://code.claude.com/docs/en/mcp.md)
 - **Cursor：** 项目配置文件为 `.cursor/mcp.json`。HTTP 使用根级 `mcpServers` 项：`{"refkeeper":{"url":"http://127.0.0.1:3001/mcp"}}`；stdio 使用上面的 JSON。[官方文档](https://cursor.com/docs/mcp)
 - **Codex：** 配置文件为 `~/.codex/config.toml` 或受信任项目中的 `.codex/config.toml`。HTTP 可在 `[mcp_servers.refkeeper]` 中设置 `url = "http://127.0.0.1:3001/mcp"`；stdio 使用 `command = "npx"` 及 `args = ["-y", "--package=dsh-refkeeper", "refkeeper-mcp"]`。[官方文档](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)
-- **ChatGPT 桌面版：** 不能直接连接回环地址；通过自定义 MCP 服务界面使用公网 HTTPS 地址或 Secure MCP Tunnel，不应将其描述为直接支持本地 HTTP。这里不承诺 Free 套餐可用。[官方文档](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)
-- **Google Antigravity：** `mcp_config.json` 使用根级 `mcpServers`；远程 Streamable HTTP 使用 `serverUrl`（或 `url`），可填写 `http://127.0.0.1:3001/mcp`；本地 stdio 使用 `command`、`args`、`env`。[官方文档](https://antigravity.google/docs/mcp)
-- **VS Code Copilot：** 使用 Chat → Open Customizations → MCP Servers → Add Server，选择 HTTP 并填写 `http://127.0.0.1:3001/mcp`；引导流程可创建工作区 `.mcp.json`。stdio 使用 Command 选项。[官方文档](https://code.visualstudio.com/docs/agent-customization/mcp-servers)
+- **ChatGPT 桌面版：** 配置入口为 **Plugins → + → Add custom MCP server**。在服务 URL 栏粘贴 `https://<public-host>/mcp`，或使用 Secure MCP Tunnel 提供的 URL 与 `tunnel_id`。没有本地配置文件通路，且不能直接连接回环地址；不承诺 Free 套餐可用。[官方文档](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)
+- **Google Antigravity：** 在 MCP Store 添加服务，或编辑 `mcp_config.json`（根级 `mcpServers`）。可复制此 Streamable HTTP 配置：
+
+  ```json
+  {
+    "mcpServers": {
+      "refkeeper": {
+        "serverUrl": "http://127.0.0.1:3001/mcp"
+      }
+    }
+  }
+  ```
+
+  本地 stdio 使用 `command`、`args`、`env`。[官方文档](https://antigravity.google/docs/mcp)
+- **VS Code Copilot：** 选择 **Chat → Open Customizations → MCP Servers → Add Server**。引导流程可生成工作区根目录 `.mcp.json`。HTTP 选择 HTTP 并粘贴 `http://127.0.0.1:3001/mcp`；本地 stdio 选择 Command，命令 `npx`，参数 `-y --package=dsh-refkeeper refkeeper-mcp`。官方文档说明了引导配置流程；未核实其 JSON schema，因此不手写猜测。[官方文档](https://code.visualstudio.com/docs/agent-customization/mcp-servers)
 
 本地检出时，可将 stdio 配置的 `command` 设为 `node`，并将 `args` 设为 `["/absolute/path/to/dsh-refkeeper/lib/mcp.js"]`。本包要求 Node `^22.19.0` 或 `>=24.0.0`。自动化测试覆盖 stdio 与 Streamable HTTP JSON-RPC，并测试经 HTTP 保存的文献可由 stdio 列出；测试不会启动客户端 GUI。
 

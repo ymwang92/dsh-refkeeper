@@ -342,9 +342,21 @@ Use each client’s own configuration UI/file; merge rather than overwrite exist
 - **Claude Code:** stdio uses project `.mcp.json` or user/local scope. For HTTP: `claude mcp add --transport http refkeeper http://127.0.0.1:3001/mcp`. [Official guide](https://code.claude.com/docs/en/mcp.md)
 - **Cursor:** project `.cursor/mcp.json`. For HTTP, use a root `mcpServers` entry: `{"refkeeper":{"url":"http://127.0.0.1:3001/mcp"}}`; stdio uses the JSON above. [Official guide](https://cursor.com/docs/mcp)
 - **Codex:** use `~/.codex/config.toml` or a trusted project `.codex/config.toml`. For HTTP, add `[mcp_servers.refkeeper]` with `url = "http://127.0.0.1:3001/mcp"`; for stdio, use `command = "npx"` and `args = ["-y", "--package=dsh-refkeeper", "refkeeper-mcp"]`. [Official guide](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)
-- **ChatGPT desktop:** it does not connect directly to a loopback server. Use the custom MCP server UI with a public HTTPS endpoint or Secure MCP Tunnel; do not treat this as direct support for the local HTTP address. No Free-tier availability is implied. [Official guide](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)
-- **Google Antigravity:** `mcp_config.json` uses root `mcpServers`; remote Streamable HTTP uses `serverUrl` (or `url`) and can point to `http://127.0.0.1:3001/mcp`. Local stdio uses `command`, `args`, and `env`. [Official guide](https://antigravity.google/docs/mcp)
-- **VS Code Copilot:** use Chat → Open Customizations → MCP Servers → Add Server, then choose HTTP and enter `http://127.0.0.1:3001/mcp`; the guided flow can create a workspace `.mcp.json`. For stdio, choose the Command option. [Official guide](https://code.visualstudio.com/docs/agent-customization/mcp-servers)
+- **ChatGPT desktop:** open **Plugins → + → Add custom MCP server**. Paste `https://<public-host>/mcp` as the server URL, or use the URL and `tunnel_id` provided by Secure MCP Tunnel. ChatGPT does not connect directly to a loopback server and has no local config file for this flow; no Free-tier availability is implied. [Official guide](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)
+- **Google Antigravity:** configure through the MCP Store or `mcp_config.json` (root key `mcpServers`). Copy this Streamable HTTP entry:
+
+  ```json
+  {
+    "mcpServers": {
+      "refkeeper": {
+        "serverUrl": "http://127.0.0.1:3001/mcp"
+      }
+    }
+  }
+  ```
+
+  Local stdio uses `command`, `args`, and `env`. [Official guide](https://antigravity.google/docs/mcp)
+- **VS Code Copilot:** choose **Chat → Open Customizations → MCP Servers → Add Server**. The guided flow can save a workspace `.mcp.json`. For HTTP, choose HTTP and paste `http://127.0.0.1:3001/mcp` in the URL field. For local stdio, choose Command and use executable `npx` with arguments `-y --package=dsh-refkeeper refkeeper-mcp`. The guide documents the UI flow; use it to generate the file instead of guessing a JSON schema. [Official guide](https://code.visualstudio.com/docs/agent-customization/mcp-servers)
 
 For a local checkout instead of `npx`, set `command` to `node` and `args` to `["/absolute/path/to/dsh-refkeeper/lib/mcp.js"]`. The package requires Node `^22.19.0` or `>=24.0.0`. Automated tests exercise stdio and Streamable HTTP JSON-RPC, including a reference saved over HTTP and listed over stdio; they do not launch client GUIs.
 
