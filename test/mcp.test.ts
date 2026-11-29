@@ -1,11 +1,35 @@
 import { spawn } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { describe, expect, it } from 'vitest'
 import { LATEST_PROTOCOL_VERSION } from '@modelcontextprotocol/server'
 import { fileURLToPath } from 'node:url'
 
 const mcpEntry = fileURLToPath(new URL('../lib/mcp.js', import.meta.url))
+
+type McpPackageExports = {
+  readonly exports?: {
+    readonly './mcp'?: {
+      readonly types?: string
+      readonly default?: string
+    }
+  }
+}
+
+it('maps the public MCP export to existing build artifacts', () => {
+  const packageJson = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as McpPackageExports
+  const mcpExports = packageJson.exports?.['./mcp']
+  expect(mcpExports).toBeDefined()
+
+  for (const field of ['types', 'default'] as const) {
+    const target = mcpExports?.[field]
+    expect(target, `./mcp ${field} target`).toBeTypeOf('string')
+    if (typeof target !== 'string') throw new Error(`./mcp ${field} target is missing`)
+    expect(target.startsWith('./lib/')).toBe(true)
+    const outputPath = fileURLToPath(new URL(`../${target.slice(2)}`, import.meta.url))
+    expect(existsSync(outputPath), `./mcp ${field} target exists`).toBe(true)
+  }
+})
 
 type RpcMessage = {
   readonly id?: number | string
@@ -15,7 +39,7 @@ type RpcMessage = {
 
 describe('stdio MCP server', () => {
   it('exports a side-effect-free public MCP entry', async () => {
-    const entry = await import('dsh-refkeeper/mcp')
+    const entry = await import('../lib/mcp.js')
     expect(entry.createRefkeeperMcpServer).toBeTypeOf('function')
   })
 
