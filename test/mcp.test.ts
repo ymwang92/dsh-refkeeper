@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { describe, expect, it } from 'vitest'
 import { LATEST_PROTOCOL_VERSION } from '@modelcontextprotocol/server'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const mcpEntry = fileURLToPath(new URL('../lib/mcp.js', import.meta.url))
 
@@ -27,7 +27,9 @@ it('maps the public MCP export to existing build artifacts', () => {
     if (typeof target !== 'string') throw new Error(`./mcp ${field} target is missing`)
     expect(target.startsWith('./lib/')).toBe(true)
     const outputPath = fileURLToPath(new URL(`../${target.slice(2)}`, import.meta.url))
-    expect(existsSync(outputPath), `./mcp ${field} target exists`).toBe(true)
+    if (!existsSync(outputPath)) {
+      throw new Error(`Missing generated artifact for ./mcp ${field}: ${target}. Run npm run build before tests.`)
+    }
   }
 })
 
@@ -39,7 +41,7 @@ type RpcMessage = {
 
 describe('stdio MCP server', () => {
   it('exports a side-effect-free public MCP entry', async () => {
-    const entry = await import('../lib/mcp.js')
+    const entry = await import(pathToFileURL(mcpEntry).href)
     expect(entry.createRefkeeperMcpServer).toBeTypeOf('function')
   })
 

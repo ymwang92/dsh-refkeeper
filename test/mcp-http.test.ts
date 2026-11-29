@@ -1,16 +1,25 @@
 import { spawn } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { createInterface } from 'node:readline'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { once } from 'node:events'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { LATEST_PROTOCOL_VERSION } from '@modelcontextprotocol/server'
 import { fileURLToPath } from 'node:url'
 import { parseMcpHttpArgs, startMcpHttpServer } from '../src/mcp/http.js'
 
 const stdioEntry = fileURLToPath(new URL('../lib/mcp.js', import.meta.url))
 const httpEntry = fileURLToPath(new URL('../lib/mcp-http.js', import.meta.url))
+
+beforeAll(() => {
+  for (const artifact of [stdioEntry, httpEntry]) {
+    if (!existsSync(artifact)) {
+      throw new Error(`Missing generated MCP build artifact: ${artifact}. Run npm run build before tests.`)
+    }
+  }
+})
 
 type RpcMessage = {
   readonly id?: number | string

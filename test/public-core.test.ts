@@ -165,7 +165,8 @@ describe('public pure-core entry', () => {
     const cacheDirectory = mkdtempSync(join(tmpdir(), 'dsh-refkeeper-npm-cache-'))
     try {
       const repositoryRoot = modulePath('..')
-      const packed = spawnSync('npm', ['pack', '--cache', cacheDirectory, '--pack-destination', packageDirectory], {
+      // prepack rebuilds with tsdown clean:true, which races other parallel test files.
+      const packed = spawnSync('npm', ['pack', '--ignore-scripts', '--cache', cacheDirectory, '--pack-destination', packageDirectory], {
         cwd: repositoryRoot,
         encoding: 'utf8',
         timeout: 60_000,
