@@ -297,9 +297,13 @@ refs/exports/           默认导出目录
 
 ## MCP 服务
 
-npm 包同时提供 stdio MCP 命令 `refkeeper-mcp`，包含 `ref_extract`、`ref_verify` 和 `ref_export`。服务无状态，不读取或写入工作区的 `refs/` 文件；`ref_export` 只格式化工具调用提供的记录。`ref_verify` 默认会把请求中的声明发给注册表；可在 MCP 服务环境设置 `REFKEEPER_PRIVATE_MODE=1`，或在 `ref_verify` 请求中传 `privateMode: true`。隐私模式不会发送注册表请求，也不会声称核验成功。
+npm 包提供六个 MCP 工具：`ref_extract`、`ref_verify`、`ref_export`，以及工作区文献库的 `ref_library_list`、`ref_library_get`、`ref_library_save`。文献库工具与 DSH 共用 `refs/` 存储格式。`ref_library_save` 不会发起注册表请求，始终保存为手动/未经核验记录；`ref_verify` 是单独的显式操作，不会自动提升已保存记录。隐私模式会阻止注册表请求，但仍允许本地文献库读写。
 
-服务使用 stdio。把以下配置合并到相应客户端已有的 `mcpServers` 对象中，不要覆盖其他服务：
+本包支持两种传输。默认仍为供本地客户端使用的 stdio；另有独立的 `refkeeper-mcp-http` 命令提供 Streamable HTTP。两个传输共用同一磁盘文献库格式与目录设置。
+
+### Stdio
+
+将以下配置合并到客户端已有的 `mcpServers` 对象中，不要覆盖其他服务：
 
 ```json
 {
@@ -313,11 +317,29 @@ npm 包同时提供 stdio MCP 命令 `refkeeper-mcp`，包含 `ref_extract`、`r
 }
 ```
 
-- **Claude Desktop：** macOS：`~/Library/Application Support/Claude/claude_desktop_config.json`；Windows：`%APPDATA%\Claude\claude_desktop_config.json`。
-- **Claude Code：** 项目级配置文件为仓库根目录下的 `.mcp.json`。
-- **Cursor：** 项目级配置文件为 `.cursor/mcp.json`。
+### Streamable HTTP
 
-本地检出时，可将 `command` 设为 `node`，并将 `args` 设为 `["/absolute/path/to/dsh-refkeeper/lib/mcp.js"]`。本包要求 Node `^22.19.0` 或 `>=24.0.0`。自动化冒烟测试覆盖 stdio JSON-RPC 初始化和工具发现，不会启动这些客户端的 GUI。
+在终端启动无鉴权的本地服务：
+
+```sh
+npx -y --package=dsh-refkeeper refkeeper-mcp-http --host 127.0.0.1 --port 3001
+```
+
+`--host` 默认 `127.0.0.1`，`--port` 默认 `3001`，MCP 路径为 `/mcp`。服务会打印 `未启用鉴权，仅供本机使用`。服务没有鉴权，请保持回环地址默认值；自定义非回环 `--host` 可能让可达设备访问全部 MCP 工具，只能在受控网络中使用。`--library <dir>` 与 `REFKEEPER_LIBRARY_DIR` 沿用 stdio 的优先级及目录语义。HTTP 客户端必须允许连接本机 `127.0.0.1:3001`。
+
+### 客户端配置
+
+按每个客户端的配置界面或文件操作；合并现有 MCP 配置，不要覆盖其他服务。
+
+- **Claude Desktop：** 官方桌面配置文档说明本地 stdio 配置，尚不能据此断言支持远程 HTTP。macOS：`~/Library/Application Support/Claude/claude_desktop_config.json`；Windows：`%APPDATA%\Claude\claude_desktop_config.json`。使用上面的 stdio 配置。[官方文档](https://modelcontextprotocol.io/docs/2026-07-28/develop/connect-local-servers.md)
+- **Claude Code：** stdio 可用项目 `.mcp.json` 或用户/本地作用域；HTTP 可运行 `claude mcp add --transport http refkeeper http://127.0.0.1:3001/mcp`。[官方文档](https://code.claude.com/docs/en/mcp.md)
+- **Cursor：** 项目配置文件为 `.cursor/mcp.json`。HTTP 使用根级 `mcpServers` 项：`{"refkeeper":{"url":"http://127.0.0.1:3001/mcp"}}`；stdio 使用上面的 JSON。[官方文档](https://cursor.com/docs/mcp)
+- **Codex：** 配置文件为 `~/.codex/config.toml` 或受信任项目中的 `.codex/config.toml`。HTTP 可在 `[mcp_servers.refkeeper]` 中设置 `url = "http://127.0.0.1:3001/mcp"`；stdio 使用 `command = "npx"` 及 `args = ["-y", "--package=dsh-refkeeper", "refkeeper-mcp"]`。[官方文档](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)
+- **ChatGPT 桌面版：** 不能直接连接回环地址；通过自定义 MCP 服务界面使用公网 HTTPS 地址或 Secure MCP Tunnel，不应将其描述为直接支持本地 HTTP。这里不承诺 Free 套餐可用。[官方文档](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)
+- **Google Antigravity：** `mcp_config.json` 使用根级 `mcpServers`；远程 Streamable HTTP 使用 `serverUrl`（或 `url`），可填写 `http://127.0.0.1:3001/mcp`；本地 stdio 使用 `command`、`args`、`env`。[官方文档](https://antigravity.google/docs/mcp)
+- **VS Code Copilot：** 使用 Chat → Open Customizations → MCP Servers → Add Server，选择 HTTP 并填写 `http://127.0.0.1:3001/mcp`；引导流程可创建工作区 `.mcp.json`。stdio 使用 Command 选项。[官方文档](https://code.visualstudio.com/docs/agent-customization/mcp-servers)
+
+本地检出时，可将 stdio 配置的 `command` 设为 `node`，并将 `args` 设为 `["/absolute/path/to/dsh-refkeeper/lib/mcp.js"]`。本包要求 Node `^22.19.0` 或 `>=24.0.0`。自动化测试覆盖 stdio 与 Streamable HTTP JSON-RPC，并测试经 HTTP 保存的文献可由 stdio 列出；测试不会启动客户端 GUI。
 
 ## 开发
 
@@ -336,4 +358,4 @@ npm run build     # tsdown 打包宿主、公共 core 和 MCP 入口，再打客
 
 ## 许可
 
-项目采用 MIT 许可。stdio MCP 服务使用 `@modelcontextprotocol/server`（Apache-2.0）；另请查看依赖包附带的 Apache-2.0 许可证与 NOTICE。详见 [LICENSE](LICENSE)。
+项目采用 MIT 许可。stdio 与 Streamable HTTP MCP 服务使用 `@modelcontextprotocol/server`（Apache-2.0）；另请查看依赖包附带的 Apache-2.0 许可证与 NOTICE。详见 [LICENSE](LICENSE)。

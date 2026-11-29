@@ -306,7 +306,11 @@ The package also installs a stdio MCP server as `refkeeper-mcp`. It exposes `ref
 
 The library directory defaults to `~/.dsh-refkeeper` (Windows: `%USERPROFILE%/.dsh-refkeeper`). Override it with `REFKEEPER_LIBRARY_DIR` or `--library <dir>`; the CLI option takes precedence over the environment variable. Read-only list/get calls do not create a missing directory; the first save creates it. To share a DSH workspace library, set the directory to that workspace root so MCP and DSH use the same `refs/` files.
 
-The server uses stdio. Add this entry to the MCP config for your client (merge it into an existing `mcpServers` object rather than replacing other servers):
+The package supports two transports. Stdio remains the default for local clients. Streamable HTTP is available as a separate `refkeeper-mcp-http` command; it serves `http://127.0.0.1:3001/mcp` by default. Both transports use the same on-disk library format and directory options.
+
+### Stdio
+
+Merge this entry into the client’s existing `mcpServers` object (do not replace other servers):
 
 ```json
 {
@@ -320,11 +324,29 @@ The server uses stdio. Add this entry to the MCP config for your client (merge i
 }
 ```
 
-- **Claude Desktop:** macOS `~/Library/Application Support/Claude/claude_desktop_config.json`; Windows `%APPDATA%\Claude\claude_desktop_config.json`.
-- **Claude Code:** project-level `.mcp.json` in the repository root.
-- **Cursor:** project-level `.cursor/mcp.json`.
+### Streamable HTTP
 
-For a local checkout instead of `npx`, set `command` to `node` and `args` to `["/absolute/path/to/dsh-refkeeper/lib/mcp.js"]`. The package requires Node `^22.19.0` or `>=24.0.0`. The automated smoke test exercises stdio JSON-RPC initialization and tool discovery; it does not launch client GUIs.
+Start the unauthenticated local server in a terminal:
+
+```sh
+npx -y --package=dsh-refkeeper refkeeper-mcp-http --host 127.0.0.1 --port 3001
+```
+
+`--host` defaults to `127.0.0.1`; `--port` defaults to `3001`. The MCP endpoint is `/mcp`. The server prints `未启用鉴权，仅供本机使用`. There is no authentication: keep the loopback default. Setting a non-loopback `--host` may expose all MCP tools to reachable machines; do so only on a network you control. `--library <dir>` and `REFKEEPER_LIBRARY_DIR` use the same precedence and directory as stdio. HTTP clients must allow local connections to `127.0.0.1:3001`.
+
+### Client setup
+
+Use each client’s own configuration UI/file; merge rather than overwrite existing MCP entries.
+
+- **Claude Desktop:** local stdio only in the documented desktop config. macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`; Windows: `%APPDATA%\Claude\claude_desktop_config.json`. Use the stdio JSON above. [Official guide](https://modelcontextprotocol.io/docs/2026-07-28/develop/connect-local-servers.md)
+- **Claude Code:** stdio uses project `.mcp.json` or user/local scope. For HTTP: `claude mcp add --transport http refkeeper http://127.0.0.1:3001/mcp`. [Official guide](https://code.claude.com/docs/en/mcp.md)
+- **Cursor:** project `.cursor/mcp.json`. For HTTP, use a root `mcpServers` entry: `{"refkeeper":{"url":"http://127.0.0.1:3001/mcp"}}`; stdio uses the JSON above. [Official guide](https://cursor.com/docs/mcp)
+- **Codex:** use `~/.codex/config.toml` or a trusted project `.codex/config.toml`. For HTTP, add `[mcp_servers.refkeeper]` with `url = "http://127.0.0.1:3001/mcp"`; for stdio, use `command = "npx"` and `args = ["-y", "--package=dsh-refkeeper", "refkeeper-mcp"]`. [Official guide](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)
+- **ChatGPT desktop:** it does not connect directly to a loopback server. Use the custom MCP server UI with a public HTTPS endpoint or Secure MCP Tunnel; do not treat this as direct support for the local HTTP address. No Free-tier availability is implied. [Official guide](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)
+- **Google Antigravity:** `mcp_config.json` uses root `mcpServers`; remote Streamable HTTP uses `serverUrl` (or `url`) and can point to `http://127.0.0.1:3001/mcp`. Local stdio uses `command`, `args`, and `env`. [Official guide](https://antigravity.google/docs/mcp)
+- **VS Code Copilot:** use Chat → Open Customizations → MCP Servers → Add Server, then choose HTTP and enter `http://127.0.0.1:3001/mcp`; the guided flow can create a workspace `.mcp.json`. For stdio, choose the Command option. [Official guide](https://code.visualstudio.com/docs/agent-customization/mcp-servers)
+
+For a local checkout instead of `npx`, set `command` to `node` and `args` to `["/absolute/path/to/dsh-refkeeper/lib/mcp.js"]`. The package requires Node `^22.19.0` or `>=24.0.0`. Automated tests exercise stdio and Streamable HTTP JSON-RPC, including a reference saved over HTTP and listed over stdio; they do not launch client GUIs.
 
 ## Development
 
@@ -343,4 +365,4 @@ What changed in each release, and why, is in [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
-The project is MIT. The stdio MCP server uses `@modelcontextprotocol/server` (Apache-2.0); see [LICENSE](LICENSE) and the dependency's Apache-2.0 license and NOTICE.
+The project is MIT. The stdio and Streamable HTTP MCP server use `@modelcontextprotocol/server` (Apache-2.0); see [LICENSE](LICENSE) and the dependency's Apache-2.0 license and NOTICE.

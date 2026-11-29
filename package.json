@@ -26,7 +26,8 @@
   "main": "./lib/index.js",
   "types": "./lib/index.d.ts",
   "bin": {
-    "refkeeper-mcp": "./lib/mcp.js"
+    "refkeeper-mcp": "./lib/mcp.js",
+    "refkeeper-mcp-http": "./lib/mcp-http.js"
   },
   "exports": {
     ".": {
