@@ -11,12 +11,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Diagnose lib immediately after checkout
+        run: |
+          set +e
+          ls -la lib/ | head -20
+          git ls-files lib/ | head -20
+          git log --oneline -1
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci
       - run: npm run typecheck
+      - name: Diagnose lib immediately before tests
+        run: |
+          set +e
+          ls -la lib/ | head -20
+          git ls-files lib/ | head -20
+          git log --oneline -1
       - run: npm run test
       - run: npm run build
       - name: Fail if the committed lib/ is out of date
