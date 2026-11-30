@@ -110,6 +110,15 @@ describe('extractCandidates', () => {
     expect(candidate.origins).toContain('citation')
     expect(candidate.title).toBe('A study of retrieval augmentation')
   })
+
+  it('unescapes a LaTeX-escaped underscore in a copied journal title', () => {
+    const candidate = citationCandidate(
+      'Nippgen, Fabian, et al. "Watershed memory at the C\\_oweeta Hydrologic Laboratory: The effect of past precipitation and storage on hydrologic response." Water Resources Research 52.3 (2016): 1673-1695.',
+      7,
+    )
+    expect(candidate.title).toContain('C_oweeta')
+    expect(candidate.title).not.toContain('C_ oweeta')
+  })
 })
 
 describe('mergeCandidates', () => {

@@ -91,6 +91,7 @@ export function stripMarkup(input: string): string {
       // leading list bullets, but keep a hyphen that starts a word (`-19` dates)
       .replace(/^[ \t]*[•·][ \t]*/gmu, '')
       .replace(/^[ \t]*[-+][ \t]+/gmu, '')
+      .replace(/\\([_&%$#{}])/gu, '$1')
       // emphasis and code markers; `*` never occurs in a real citation field
       .replace(/[*`]+/gu, '')
       .replace(/(?<![\p{L}\p{N}])_([^_\n]+)_(?![\p{L}\p{N}])/gu, '$1'),
