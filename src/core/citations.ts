@@ -1,8 +1,9 @@
 /**
  * Pass 2 extraction: reference strings that are already formatted as citations.
  *
- * Three styles cover the material this plugin meets in practice: GB/T 7714
- * (Chinese journals), APA and IEEE (English journals). The parser is
+ * Structured styles include GB/T 7714, APA, IEEE, Vancouver, and BibTeX;
+ * journal-style quoted references are parsed by a separate constrained pass.
+ * The parser is
  * deliberately shallow — it fills title/year/authors/container and leaves the
  * authoritative fields to the identifier pass or the model (Pass 3). A citation
  * string that misses a year or a plausible title is dropped rather than stored
@@ -13,7 +14,7 @@ import { normalizeArxiv, normalizeDoi } from './identifiers.ts'
 import { formatAuthorName, hasCjk, stripMarkup } from './text.ts'
 
 /** Recognized reference-string styles. */
-export type CitationStyle = 'gbt7714' | 'apa' | 'ieee' | 'vancouver' | 'bibtex'
+export type CitationStyle = 'gbt7714' | 'apa' | 'ieee' | 'vancouver' | 'bibtex' | 'journal'
 
 /** Item type carried into BibTeX/RIS mapping later. */
 export type ItemType =
@@ -267,6 +268,79 @@ function parseVancouver(line: string): CitationHit | undefined {
     volume: parsed.volume || pagination?.[1] || '',
     issue: parsed.issue || pagination?.[2] || '',
     pages: parsed.pages || pagination?.[3]?.replace(/\s+/gu, '') || '',
+    doi: normalizeDoiIn(line),
+    raw: line,
+    confidence: 0.5,
+  }
+}
+
+/** Parse the surname/given-name author convention used by quoted-title journal citations. */
+function splitJournalAuthors(raw: string): string[] {
+  const cleaned = raw.replace(/,?\s*et\s+al\.?\s*$/iu, '').trim()
+  if (cleaned === '') return []
+  return cleaned
+    .split(/\s*(?:;|\band\b|&)\s*/iu)
+    .flatMap((group) => {
+      const parts = group.split(/[,，]/u).map((part) => stripMarkup(part).trim()).filter(Boolean)
+      if (parts.length <= 1) return parts.map((part) => part.replace(/\.+$/u, ''))
+      // In this style the first comma separates surname from given names, not authors.
+      return [`${parts[0]}, ${parts.slice(1).join(' ')}`]
+    })
+    .filter((author) => author.length < 80)
+    .slice(0, 50)
+}
+
+/** Quoted-title journal form, including volume-before-year and MLA-style vol./no./pp. tails. */
+function parseJournal(line: string): CitationHit | undefined {
+  const quoted = line.match(/^(.{2,300}?)\s*["“](.{6,300}?)["”]\s*[.,]?\s*(.*)$/u)
+  if (quoted === null) return undefined
+  const title = stripMarkup(quoted[2] ?? '').replace(/[.,;:，。；：]+$/u, '').trim()
+  if (!plausibleTitle(title)) return undefined
+  const tail = stripMarkup(quoted[3] ?? '')
+  const yearMatch = tail.match(/\b(1[89]\d{2}|20\d{2})\b/u)
+  const year = plausibleYear(yearMatch?.[1])
+  const yearIndex = yearMatch?.index
+  if (year === undefined || yearMatch === null || yearIndex === undefined) return undefined
+
+  const beforeYear = tail.slice(0, yearIndex).replace(/[,，\s(（]+$/u, '').trim()
+  const afterYear = tail.slice(yearIndex + yearMatch[0].length).trim()
+  // `Journal, vol. 52, no. 3, 2016` (MLA-like explicit labels).
+  const labeledBeforeYear = beforeYear.match(/^(.*?)[,，]\s*vol(?:ume)?\.?\s*(\d{1,5})[,，\s]+no\.?\s*(\d{1,4})$/iu)
+  // `Journal 52.3 (2016)` or `Journal 52(3) (2016)`.
+  const beforeVolume = beforeYear.match(/^(.*?)[,，\s]+(\d{1,5})[.(（](\d{1,4})[)）]?$/u)
+  // `Journal, 2016, 52(3)`.
+  const afterVolume = afterYear.match(/^[,，\s]*(\d{1,5})[.(（](\d{1,4})[)）]?/u)
+  const labeledPages = afterYear.match(/^[,，\s]*pp?\.?\s*(e?\d{1,6}(?:\s*[-–—~]\s*e?\d{1,6})?)/iu)
+  let container = ''
+  let volume = ''
+  let issue = ''
+  if (labeledBeforeYear !== null) {
+    container = cleanContainer(labeledBeforeYear[1] ?? '')
+    volume = labeledBeforeYear[2] ?? ''
+    issue = labeledBeforeYear[3] ?? ''
+  } else if (beforeVolume !== null) {
+    container = cleanContainer(beforeVolume[1] ?? '')
+    volume = beforeVolume[2] ?? ''
+    issue = beforeVolume[3] ?? ''
+  } else if (afterVolume !== null) {
+    container = cleanContainer(beforeYear)
+    volume = afterVolume[1] ?? ''
+    issue = afterVolume[2] ?? ''
+  } else {
+    return undefined
+  }
+  if (container === '') return undefined
+
+  return {
+    style: 'journal',
+    type: 'journalArticle',
+    title,
+    authors: splitJournalAuthors(quoted[1] ?? ''),
+    year,
+    container,
+    volume,
+    issue,
+    pages: labeledPages?.[1]?.replace(/\s+/gu, '') ?? parseVolumeIssuePages(tail).pages,
     doi: normalizeDoiIn(line),
     raw: line,
     confidence: 0.5,
@@ -701,7 +775,7 @@ export function extractCitations(text: string): CitationHit[] {
   const seen = new Set<string>()
   for (const line of candidateLines(removeBibtexBlocks(text, blocks))) {
     if (line.length < 12 || line.length > MAX_LINE) continue
-    const hit = parseGbt7714(line) ?? parseIeee(line) ?? parseVancouver(line) ?? parseApa(line)
+    const hit = parseGbt7714(line) ?? parseIeee(line) ?? parseVancouver(line) ?? parseApa(line) ?? parseJournal(line)
     if (hit === undefined) continue
     const key = `${hit.style}:${hit.title.toLowerCase()}`
     if (seen.has(key)) {

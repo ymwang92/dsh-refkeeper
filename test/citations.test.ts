@@ -454,3 +454,65 @@ describe('BibTeX citations', () => {
     warning.mockRestore()
   })
 })
+
+describe('quoted-title journal citations', () => {
+  it('parses surname/given names with et al. and volume.issue before year', () => {
+    const hit = first('Nippgen, Fabian, et al. "Watershed memory at the Coweeta Hydrologic Laboratory: The effect of past precipitation and storage on hydrologic response." Water Resources Research 52.3 (2016): 1673–1695.')
+
+    expect(hit).toMatchObject({
+      style: 'journal',
+      type: 'journalArticle',
+      title: 'Watershed memory at the Coweeta Hydrologic Laboratory: The effect of past precipitation and storage on hydrologic response',
+      authors: ['Nippgen, Fabian'],
+      year: 2016,
+      container: 'Water Resources Research',
+      volume: '52',
+      issue: '3',
+      pages: '1673–1695',
+    })
+  })
+
+  it('parses MLA-like year-before-volume citations and preserves initials', () => {
+    const hit = first('Smith, Jane A. "A substantial article title." Journal of Hydrology, 2019, 52(3): 101-120.')
+
+    expect(hit).toMatchObject({
+      style: 'journal',
+      authors: ['Smith, Jane A.'],
+      year: 2019,
+      container: 'Journal of Hydrology',
+      volume: '52',
+      issue: '3',
+      pages: '101-120',
+    })
+  })
+
+  it('parses a single surname author without et al.', () => {
+    const hit = first('Einstein. "A carefully considered journal article." Annalen der Physik 17(10) (1905): 891–921.')
+
+    expect(hit).toMatchObject({
+      style: 'journal',
+      authors: ['Einstein'],
+      year: 1905,
+      container: 'Annalen der Physik',
+      volume: '17',
+      issue: '10',
+      pages: '891–921',
+    })
+  })
+
+  it('parses MLA vol./no./pp. labels', () => {
+    const hit = first('Nippgen, Fabian, et al. "Watershed Memory at the Coweeta Hydrologic Laboratory." Water Resources Research, vol. 52, no. 3, 2016, pp. 1673-1695.')
+
+    expect(hit).toMatchObject({
+      style: 'journal',
+      type: 'journalArticle',
+      title: 'Watershed Memory at the Coweeta Hydrologic Laboratory',
+      authors: ['Nippgen, Fabian'],
+      year: 2016,
+      container: 'Water Resources Research',
+      volume: '52',
+      issue: '3',
+      pages: '1673-1695',
+    })
+  })
+})

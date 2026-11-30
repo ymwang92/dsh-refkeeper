@@ -129,6 +129,7 @@ const librarySaveInputSchema = z.object({
   url: z.string().trim().min(1).max(8000).optional(),
   type: refTypeSchema.optional(),
   note: z.string().max(20_000).optional(),
+  verifyFirst: z.boolean().optional(),
 }).strict()
 
 export function resolveLibraryDirectory(
@@ -185,6 +186,8 @@ export interface RefkeeperMcpOptions {
   readonly libraryDir?: string
   /** Injectable lookup options for embedders and deterministic tests. */
   readonly lookupOptions?: Omit<LookupOptions, 'privateMode'>
+  /** Injectable verifier for deterministic tests; defaults to verifyCandidate. */
+  readonly verifier?: typeof verifyCandidate
 }
 
 function textResult(value: unknown) {
@@ -201,9 +204,14 @@ export function createRefkeeperMcpServer(options: RefkeeperMcpOptions = {}): Mcp
   const server = new McpServer({ name: 'dsh-refkeeper', version: packageJson.version })
 
   server.registerTool('ref_extract', {
-    description: 'Extract bibliographic candidates from supplied text. Offline; does not read or write the workspace library.',
+    description: 'Extract reference candidates from identifiers (DOI, arXiv, PMID/PMCID, ISBN, report number, LCCN, OCLC, Open Library ID) and citation text (BibTeX, Vancouver, APA, GB/T 7714, IEEE, and quoted journal references with authors, title, venue, year, volume, issue, and pages). This tool does not access registries or the workspace library.',
     inputSchema: z.object({ text: z.string().min(1).max(100_000) }).strict(),
-  }, async ({ text }) => textResult(extractCandidates([{ seq: 0, role: 'user', text }])) )
+  }, async ({ text }) => {
+    const candidates = extractCandidates([{ seq: 0, role: 'user', text }])
+    return textResult(candidates.length > 0
+      ? { candidates }
+      : { candidates, note: 'No citation candidates were found. Try a DOI/arXiv identifier, PMID/PMCID, an ISBN or report number with a title, or a complete bibliographic citation such as BibTeX, Vancouver, APA, GB/T 7714, IEEE, or a quoted journal-style citation.' })
+  })
 
   server.registerTool('ref_verify', {
     description: 'Verify one bibliographic claim against registries. Claim data may be sent to public registries. Set privateMode=true or REFKEEPER_PRIVATE_MODE=1 to prevent all registry requests.',
@@ -276,17 +284,110 @@ export function createRefkeeperMcpServer(options: RefkeeperMcpOptions = {}): Mcp
   })
 
   server.registerTool('ref_library_save', {
-    description: `Save one reference to ${libraryDir}/refs/ using the shared DSH store. This tool performs no registry requests and always records a manual, unverified status; call ref_verify separately if you want to review registry evidence. Private mode still allows this local write.`,
+    description: `Save one reference to ${libraryDir}/refs/ using the shared DSH store. By default this is a local manual save. Set verifyFirst=true to send citation fields to public registries for verification; only verified registry metadata is saved. verifyFirst is refused in private mode.`,
     inputSchema: librarySaveInputSchema,
   }, async (input) => {
+    const { note, verifyFirst, ...fields } = input
     const now = new Date().toISOString()
-    const { note, ...fields } = input
+    const annotation = note !== undefined && note.trim() !== ''
+      ? { annotation: { summary: note, source: 'user' as const, status: 'complete' as const, updatedAt: now } }
+      : {}
+
+    if (verifyFirst === true) {
+      if (privateMode) {
+        return textResult({ directory: libraryDir, privateMode, saved: false, reason: 'verifyFirst is unavailable in private mode; no registry request or save was made.' })
+      }
+      const claim = {
+        title: fields.title,
+        ...(fields.authors ? { authors: fields.authors } : {}),
+        ...(fields.year !== undefined ? { year: fields.year } : {}),
+        ...(fields.doi ? { doi: fields.doi } : {}),
+        ...(fields.arxivId ? { arxivId: fields.arxivId } : {}),
+        ...(fields.pmid ? { pmid: fields.pmid } : {}),
+        ...(fields.pmcid ? { pmcid: fields.pmcid } : {}),
+        ...(fields.reportNumber ? { reportNumber: fields.reportNumber } : {}),
+        ...(fields.isbn ? { isbn: fields.isbn } : {}),
+        ...(fields.url ? { url: fields.url } : {}),
+        ...(fields.containerTitle ? { container: fields.containerTitle } : {}),
+        ...(fields.type ? { type: fields.type } : {}),
+      }
+      let outcome
+      try {
+        outcome = await (options.verifier ?? verifyCandidate)(claim, {
+          ...options.lookupOptions,
+          privateMode: false,
+        })
+      } catch (error) {
+        return textResult({ directory: libraryDir, privateMode, saved: false, reason: error instanceof Error ? error.message : String(error) })
+      }
+      if (outcome.report.status !== 'verified' || outcome.records.length === 0) {
+        return textResult({
+          directory: libraryDir,
+          privateMode,
+          saved: false,
+          reason: outcome.records.length === 0 && outcome.report.status === 'verified'
+            ? 'Verification reported verified but returned no registry record.'
+            : `Verification status was ${outcome.report.status}; only verified records are saved.`,
+          report: outcome.report,
+        })
+      }
+      const record = outcome.report.matchedSource === undefined
+        ? outcome.records[0]!
+        : outcome.records.find((candidate) => candidate.source === outcome.report.matchedSource)
+      if (!record) {
+        return textResult({
+          directory: libraryDir,
+          privateMode,
+          saved: false,
+          reason: `Verification selected ${outcome.report.matchedSource} but returned no matching registry record.`,
+          report: outcome.report,
+        })
+      }
+      const payload = {
+        title: record.title,
+        authors: record.authors,
+        ...(record.year !== undefined ? { year: record.year } : {}),
+        ...(fields.doi ? { doi: fields.doi } : {}),
+        ...(fields.arxivId ? { arxivId: fields.arxivId } : {}),
+        ...(fields.pmid ? { pmid: fields.pmid } : {}),
+        ...(fields.pmcid ? { pmcid: fields.pmcid } : {}),
+        ...(fields.isbn ? { isbn: fields.isbn } : {}),
+        ...(fields.reportNumber ? { reportNumber: fields.reportNumber } : {}),
+        ...(record.doi ? { doi: record.doi } : {}),
+        ...(record.source === 'arxiv' && record.id ? { arxivId: record.id } : {}),
+        ...(record.source === 'pubmed' && record.id ? { pmid: record.id } : {}),
+        ...(record.container ? { containerTitle: record.container } : {}),
+        ...(record.publisher ? { publisher: record.publisher } : {}),
+        ...(record.pages ? { pages: record.pages } : {}),
+        ...(record.volume ? { volume: record.volume } : {}),
+        ...(record.issue ? { issue: record.issue } : {}),
+        ...(record.language ? { language: record.language } : {}),
+        ...(record.url ? { url: record.url } : {}),
+        ...(record.type ? { type: record.type } : {}),
+        provenance: { capturedAt: now, trigger: 'tool' as const, scope: 'mcp' },
+        ...annotation,
+      }
+      const result = await saveFromPayload(payload, {
+        workspace: libraryDir,
+        allowManualConfirm: true,
+        privateMode: false,
+        verify: async () => outcome.report,
+      })
+      const saved = result.kind === 'success' && result.status === 'verified' && result.quarantined !== true
+      return textResult({
+        directory: libraryDir,
+        privateMode,
+        saved,
+        ...(!saved ? { reason: result.text } : {}),
+        report: outcome.report,
+        result,
+      })
+    }
+
     const payload = {
       ...fields,
       provenance: { capturedAt: now, trigger: 'tool' as const, scope: 'mcp' },
-      ...(note !== undefined && note.trim() !== ''
-        ? { annotation: { summary: note, source: 'user' as const, status: 'complete' as const, updatedAt: now } }
-        : {}),
+      ...annotation,
     }
     const result = await saveFromPayload(payload, {
       workspace: libraryDir,

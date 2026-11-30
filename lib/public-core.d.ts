@@ -90,15 +90,16 @@ export declare function extractIdentifiers(text: string): IdentifierHit[];
 /**
  * Pass 2 extraction: reference strings that are already formatted as citations.
  *
- * Three styles cover the material this plugin meets in practice: GB/T 7714
- * (Chinese journals), APA and IEEE (English journals). The parser is
+ * Structured styles include GB/T 7714, APA, IEEE, Vancouver, and BibTeX;
+ * journal-style quoted references are parsed by a separate constrained pass.
+ * The parser is
  * deliberately shallow — it fills title/year/authors/container and leaves the
  * authoritative fields to the identifier pass or the model (Pass 3). A citation
  * string that misses a year or a plausible title is dropped rather than stored
  * half-parsed, because a wrong year is worse than no entry.
  */
 /** Recognized reference-string styles. */
-export type CitationStyle = 'gbt7714' | 'apa' | 'ieee' | 'vancouver' | 'bibtex';
+export type CitationStyle = 'gbt7714' | 'apa' | 'ieee' | 'vancouver' | 'bibtex' | 'journal';
 /** Item type carried into BibTeX/RIS mapping later. */
 export type ItemType = 'journalArticle' | 'conferencePaper' | 'preprint' | 'report' | 'thesis' | 'book' | 'webpage';
 /** One parsed reference string. */

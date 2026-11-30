@@ -6,7 +6,7 @@ import { createInterface } from 'node:readline'
 import { describe, expect, it } from 'vitest'
 import { LATEST_PROTOCOL_VERSION } from '@modelcontextprotocol/server'
 import { saveFromPayload } from '../src/host/store-command.ts'
-import { resolveLibraryDirectory } from '../src/mcp/server.ts'
+import { createRefkeeperMcpServer, resolveLibraryDirectory } from '../src/mcp/server.ts'
 import { loadStore } from '../src/store/io.ts'
 import { fileURLToPath } from 'node:url'
 
@@ -33,6 +33,110 @@ describe('MCP library directory resolution', () => {
     expect(() => resolveLibraryDirectory(['--library', 'one', '--library', 'two'], {}, '/work', '/home'))
       .toThrow('--library may be specified only once')
     expect(() => resolveLibraryDirectory(['--unknown'], {}, '/work', '/home')).toThrow('Unknown MCP option')
+  })
+})
+
+describe('MCP extraction and verified save', () => {
+  async function withTools<T>(options: Parameters<typeof createRefkeeperMcpServer>[0], run: (call: (name: string, args: unknown) => Promise<unknown>) => Promise<T>) {
+    const server = createRefkeeperMcpServer(options)
+    const tools = (server as unknown as { _registeredTools: Record<string, { handler: (args: unknown) => Promise<unknown> }> })._registeredTools
+    return run(async (name, args) => {
+      const tool = tools[name]
+      if (!tool) throw new Error(`Missing MCP tool ${name}`)
+      return tool.handler(args)
+    })
+  }
+
+  function resultJson(response: unknown) {
+    const content = (response as { content: Array<{ type: string; text?: string }> }).content
+    const text = content.find((item) => item.type === 'text')?.text
+    if (!text) throw new Error('MCP response did not contain text')
+    return JSON.parse(text) as Record<string, unknown>
+  }
+
+  it('returns candidates in an envelope and adds guidance only when empty', async () => {
+    await withTools({ libraryDir: '/tmp/refkeeper-extract-test' }, async (call) => {
+      const empty = resultJson(await call('ref_extract', { text: 'hello there' }))
+      expect(empty).toHaveProperty('candidates', [])
+      expect(empty.note).toMatch(/complete bibliographic citation/)
+
+      const nonempty = resultJson(await call('ref_extract', { text: 'Nippgen, Fabian, et al. "Watershed memory at the Coweeta Hydrologic Laboratory: The effect of past precipitation and storage on hydrologic response." Water Resources Research 52.3 (2016): 1673-1695.' }))
+      expect(Array.isArray(nonempty.candidates)).toBe(true)
+      expect(nonempty.candidates).not.toHaveLength(0)
+      expect(nonempty).not.toHaveProperty('note')
+      expect(nonempty.candidates).toEqual(expect.arrayContaining([
+        expect.objectContaining({
+          title: 'Watershed memory at the Coweeta Hydrologic Laboratory: The effect of past precipitation and storage on hydrologic response',
+          authors: ['Nippgen, Fabian'], year: 2016,
+          container: 'Water Resources Research', volume: '52', issue: '3', pages: '1673-1695',
+        }),
+      ]))
+    })
+  })
+
+  it('saves registry-returned metadata only after verified status', async () => {
+    const libraryDir = mkdtempSync(join(tmpdir(), 'refkeeper-verified-save-'))
+    let verifierCalls = 0
+    const verifier = async () => {
+      verifierCalls += 1
+      return {
+        report: {
+          status: 'verified', passed: 3, matchedSource: 'pubmed', sources: ['crossref', 'pubmed'],
+          title: { pass: true, ours: 'Submitted title', theirs: 'Registry title', score: 1 },
+          year: { pass: true, ours: '2024', theirs: '2024', score: 1 },
+          firstAuthor: { pass: true, ours: 'Submitted Author', theirs: 'Registry Author', score: 1 },
+          partial: false, reasons: [],
+        },
+        records: [
+          { source: 'crossref', id: '10.1234/test', title: 'Wrong source title', authors: ['Wrong Author'], year: 2024, container: 'Wrong Journal', doi: '10.1234/test', type: 'journalArticle', url: 'https://doi.org/10.1234/test' },
+          { source: 'pubmed', id: '25882522', title: 'Registry title', authors: ['Registry Author'], year: 2024, container: 'Registry Journal', doi: '10.1234/registry', type: 'journalArticle', url: 'https://pubmed.ncbi.nlm.nih.gov/25882522/' },
+        ],
+        lookup: {} as never,
+      } as never
+    }
+    await withTools({ libraryDir, verifier }, async (call) => {
+      const response = resultJson(await call('ref_library_save', {
+        title: 'Submitted title', authors: ['Submitted Author'], doi: '10.1234/test', arxivId: '2401.00001', pmid: '00000001', pmcid: 'PMC1234567', isbn: '9780000000000', reportNumber: 'RPT-7', verifyFirst: true,
+      }))
+      expect(response.saved).toBe(true)
+      expect(verifierCalls).toBe(1)
+      const stored = (await loadStore(libraryDir)).state.references[0]!
+      expect(stored.title).toBe('Registry title')
+      expect(stored.identifiers.doi).toBe('10.1234/registry')
+      expect(stored.identifiers).toMatchObject({ arxiv: '2401.00001', pmid: '25882522', pmcid: 'PMC1234567', isbn: '9780000000000', reportNumber: 'RPT-7' })
+      expect(stored.verification.status).toBe('verified')
+      expect(stored.verification.sources).toEqual(['crossref', 'pubmed'])
+      expect(stored.verification.passed).toBe(3)
+    })
+  })
+
+  it('does not save nonverified results and returns the reason/report', async () => {
+    const libraryDir = mkdtempSync(join(tmpdir(), 'refkeeper-unverified-save-'))
+    const verifier = async () => ({ report: { status: 'warning', errors: ['not enough evidence'] } as never, records: [], lookup: {} as never })
+    await withTools({ libraryDir, verifier }, async (call) => {
+      const response = resultJson(await call('ref_library_save', {
+        title: 'Submitted title', doi: '10.1234/test', verifyFirst: true,
+      }))
+      expect(response.saved).toBe(false)
+      expect(response.reason).toMatch(/warning/)
+      expect(response.report).toBeDefined()
+      expect((await loadStore(libraryDir)).state.references).toHaveLength(0)
+    })
+  })
+
+  it('refuses verifyFirst in private mode before calling the verifier', async () => {
+    const libraryDir = join(mkdtempSync(join(tmpdir(), 'refkeeper-private-verify-save-')), 'library')
+    let calls = 0
+    const verifier = async () => { calls += 1; throw new Error('must not run') }
+    await withTools({ libraryDir, privateMode: true, verifier }, async (call) => {
+      const response = resultJson(await call('ref_library_save', {
+        title: 'Submitted title', doi: '10.1234/test', verifyFirst: true,
+      }))
+      expect(response.saved).toBe(false)
+      expect(response.reason).toMatch(/private mode/)
+      expect(calls).toBe(0)
+      expect(existsSync(libraryDir)).toBe(false)
+    })
   })
 })
 
