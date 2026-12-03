@@ -3,6 +3,7 @@ import { mkdir, readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
 
+import { dedupeAuthorNames } from '../core/authors.ts'
 import { encodeDir, encodeRegistrySettings } from '../core/panel.ts'
 import { REGISTRY_IDS, normalizeRegistrySettings } from '../core/registry-settings.ts'
 import type { NormalizedRegistrySettings, RegistryId, RegistrySettings } from '../core/registry-settings.ts'
@@ -1697,12 +1698,7 @@ export async function enrichReferences(
       filled.push('year')
     }
     if (next.authors.length === 0 && Array.isArray(record.authors) && record.authors.length > 0) {
-      next.authors = record.authors.map((author, index) => ({
-        family: author.family,
-        given: author.given,
-        literal: author.literal,
-        sequence: index,
-      }))
+      next.authors = authorsFromStrings(dedupeAuthorNames(record.authors))
       filled.push('authors')
     }
     if (filled.length === 0) return undefined

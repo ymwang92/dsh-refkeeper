@@ -1,4 +1,5 @@
 import type { BatchFields } from '../core/batch.ts'
+import { dedupeAuthorNames } from '../core/authors.ts'
 import { stripMarkup } from '../core/text.ts'
 import type { StoredReference } from '../store/types.ts'
 import type { Candidate } from '../core/candidates.ts'
@@ -31,7 +32,7 @@ function withRegistryMetadata(candidate: Candidate, record: SourceRecord): Candi
     // or subtitle it, and silently rewriting it made the panel's own title jump
     // after saving. Only an absent title is hydrated.
     title: candidate.title.trim() === '' ? record.title.trim() : candidate.title,
-    authors: candidate.authors.length > 0 ? candidate.authors : record.authors,
+    authors: candidate.authors.length > 0 ? candidate.authors : dedupeAuthorNames(record.authors),
     year: candidate.year ?? record.year,
     container: candidate.container || record.container,
     volume: candidate.volume || (record.volume ?? ''),

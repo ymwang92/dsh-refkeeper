@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import { McpServer } from '@modelcontextprotocol/server'
 import packageJson from '../../package.json'
 import { z } from 'zod'
+import { dedupeAuthorNames } from '../core/authors.ts'
 import { saveFromPayload } from '../host/store-command.ts'
 import { extractCandidates } from '../core/candidates.ts'
 import { renderExport } from '../export/index.ts'
@@ -345,7 +346,7 @@ export function createRefkeeperMcpServer(options: RefkeeperMcpOptions = {}): Mcp
       }
       const payload = {
         title: record.title,
-        authors: record.authors,
+        authors: dedupeAuthorNames(record.authors),
         ...(record.year !== undefined ? { year: record.year } : {}),
         ...(fields.doi ? { doi: fields.doi } : {}),
         ...(fields.arxivId ? { arxivId: fields.arxivId } : {}),

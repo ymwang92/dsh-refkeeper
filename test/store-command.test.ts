@@ -912,6 +912,45 @@ describe('enrich', () => {
     expect(enriched?.authors.map((author) => author.family)).toEqual(['Example'])
   })
 
+  it('deduplicates registry authors before persisting an enrichment', async () => {
+    const reference = coerceReference(
+      {
+        title: 'A verified export fixture',
+        type: 'journalArticle',
+        authors: [],
+        year: 2024,
+        containerTitle: 'Journal of Tests',
+        identifiers: { doi: '10.1000/export-fixture' },
+      },
+      NOW,
+    )
+    if (!reference) throw new Error('fixture did not coerce')
+    await seedStore([reference])
+
+    const result = await runStoreCommand('enrich', {
+      workspace,
+      now: () => NOW,
+      resolveIdentifiers: async (doi) => ({
+        source: 'crossref',
+        id: doi,
+        title: 'A verified export fixture',
+        authors: ['Clark, George C.', 'Clark, George C', 'Cain, J. Bibb', 'Clark, John'],
+        year: 2024,
+        container: 'Journal of Tests',
+        doi,
+        type: 'journal-article',
+        url: 'https://example.org/fixture',
+      }),
+    })
+    expect(result.kind).toBe('success')
+    const enriched = (await loadStore(workspace, { now: NOW })).state.references[0]
+    expect(enriched?.authors.map(({ family, given }) => [family, given])).toEqual([
+      ['Clark', 'George C.'],
+      ['Cain', 'J. Bibb'],
+      ['Clark', 'John'],
+    ])
+  })
+
   it('forwards report number, ISBN, and top-level URL to the resolver', async () => {
     const reportNumber = 'NASA/TM 2024-1234'
     const isbn = '9780306406157'
