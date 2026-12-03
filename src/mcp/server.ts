@@ -12,6 +12,13 @@ import type { StoredReference } from '../store/types.ts'
 import { verifyCandidate } from '../verify/lookup.ts'
 import type { LookupOptions } from '../verify/lookup.ts'
 
+export function containerTitleForRegistryRecord(container: string | undefined, publisher: string | undefined): string | undefined {
+  if (!container) return undefined
+  if (!publisher) return container
+  const normalize = (value: string): string => value.replace(/\s/gu, '').toLowerCase()
+  return normalize(container) === normalize(publisher) ? undefined : container
+}
+
 const refTypeSchema = z.enum([
   'journalArticle', 'conferencePaper', 'preprint', 'report', 'thesis', 'book', 'webpage',
 ])
@@ -344,6 +351,7 @@ export function createRefkeeperMcpServer(options: RefkeeperMcpOptions = {}): Mcp
           report: outcome.report,
         })
       }
+      const containerTitle = containerTitleForRegistryRecord(record.container, record.publisher)
       const payload = {
         title: record.title,
         authors: dedupeAuthorNames(record.authors),
@@ -357,7 +365,7 @@ export function createRefkeeperMcpServer(options: RefkeeperMcpOptions = {}): Mcp
         ...(record.doi ? { doi: record.doi } : {}),
         ...(record.source === 'arxiv' && record.id ? { arxivId: record.id } : {}),
         ...(record.source === 'pubmed' && record.id ? { pmid: record.id } : {}),
-        ...(record.container ? { containerTitle: record.container } : {}),
+        ...(containerTitle ? { containerTitle } : {}),
         ...(record.publisher ? { publisher: record.publisher } : {}),
         ...(record.pages ? { pages: record.pages } : {}),
         ...(record.volume ? { volume: record.volume } : {}),

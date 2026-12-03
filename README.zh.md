@@ -4,7 +4,7 @@
 
 ![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg) [![npm](https://img.shields.io/npm/v/dsh-refkeeper.svg)](https://www.npmjs.com/package/dsh-refkeeper) [![Awesome DSH Plugin](https://awesome-dsh-plugin.com/badge.svg)](https://awesome-dsh-plugin.com)
 
-长篇研究对话中的引文常散落在不同轮次、工具结果和摘要里。dsh-refkeeper 会从你选定的对话中提取引用，用六个学术注册表核对元数据，再整理为可追溯的文献条目并支持注解及 BibTeX、RIS 和 CSL-JSON 导出。报告号可由 DataCite 搜索，ISBN 可由 Open Library 查找图书候选；查询命中不等于核验，仍须通过标题、年份和第一作者三项比对，只有 ISBN 而没有标题的条目仍会进入隔离区。注册表明确不一致的条目也会留在隔离区，不会被当成已核实文献。
+长篇研究对话中的引文常散落在不同轮次、工具结果和摘要里。dsh-refkeeper 会从你选定的对话中提取引用，用六个学术注册表核对元数据，并用注册表返回的信息补全条目——完整作者列表、期刊、卷期页、出版社与 DOI，再整理为可追溯的文献条目并支持注解及 BibTeX、RIS 和 CSL-JSON 导出。报告号可由 DataCite 搜索，ISBN 可由 Open Library 查找图书候选；查询命中不等于核验，仍须通过标题、年份和第一作者三项比对，只有 ISBN 而没有标题的条目仍会进入隔离区。注册表明确不一致的条目也会留在隔离区，不会被当成已核实文献。
 
 ![右上角的捕获面板](docs/images/panel.png)
 
@@ -12,15 +12,124 @@
 
 ## 目录
 
-[功能](#功能) · [支持的标识符](#支持的标识符) · [支持的引用格式](#支持的引用格式) · [为什么不自己复制](#为什么不自己复制) · [安装](#安装) · [使用](#使用) · [输出示例](#输出示例) · [判定规则](#判定规则) · [数据与隐私](#数据与隐私) · [开发](#开发) · [更新记录](#更新记录) · [许可证](#许可证)
+[功能](#功能) · [MCP server](#mcp-server) · [支持的标识符](#支持的标识符) · [支持的引用格式](#支持的引用格式) · [为什么不自己复制](#为什么不自己复制) · [安装](#安装) · [使用](#使用) · [输出示例](#输出示例) · [判定规则](#判定规则) · [数据与隐私](#数据与隐私) · [开发](#开发) · [更新记录](#更新记录) · [许可证](#许可证)
 
 ## 功能
 
 - **收集引用**。范围可以是本轮、前 N 轮或整个对话。识别 DOI、arXiv 编号、PMID、PMCID、ISBN、报告号，也识别按 APA、GB/T 7714、IEEE、BibTeX、Vancouver 格式写出的参考文献行。部分历史 arXiv 分类编号（如 `math.GT/0309136`、`cs/0112017`）同样支持。
 - **对照注册表核对**。只有标题匹配、年份相差不超过一年、第一作者匹配，并且至少有一个注册表返回了记录，条目才会被接受。注册表有六个：Crossref、OpenAlex、arXiv、DataCite、PubMed，以及 Open Library。
+- **用注册表返回的信息补全条目。**&#8203; 捕获给你的是题名与第一作者；注册表给你其余的
+  —— 完整作者列表、期刊或出版社、卷、期与页码，以及 DOI。条目里留下的是注册表
+  返回的内容，而不是对话里恰好写了的部分。
 - **生成注解**。捕获后，由当前会话使用的模型为每条写四个字段：摘要、与本书稿的关系、一段原文引证、注意事项。引证如果没在对话里逐字出现，会被丢弃。
 - **导出**。BibTeX、RIS、单独的 CSL-JSON，或两者（即 BibTeX + RIS）。导出范围可以是最近一次捕获、你勾选的条目，或整个文献库。PMID 与 PMCID 会一起写进去。
 - **说清存到哪里**。捕获完成后，面板会告诉你这次存了多少条、存在工作区的 `refs/refs.json`；下面那个「导出到」是 `.bib`、`.ris` 和 `.json` 的输出目录，不是文献库。
+
+## MCP server
+
+0.2.0 还提供独立 MCP server，包含六个工具：`ref_extract`、`ref_verify`、`ref_export`、`ref_library_list`、`ref_library_get` 和 `ref_library_save`。它不依赖 DSH，并与 DSH 插件共用提取、核验、导出逻辑和 `refs/` 文献库格式；把两边指向同一文献库目录即可共享条目。
+
+两种传输方式：供本地客户端使用的 **stdio**（`refkeeper-mcp`），以及 **Streamable HTTP**（`refkeeper-mcp-http`）。stdio 是本地客户端的默认选择。启动 HTTP 服务：
+
+```sh
+npx -y --package=dsh-refkeeper@0.2.0 refkeeper-mcp-http --host 127.0.0.1 --port 3001
+```
+
+默认地址为 `http://127.0.0.1:3001/mcp`。服务没有鉴权，请保留回环地址默认值；绑定非回环地址会让该网络中可访问的设备调用全部 MCP 工具。网页版 Claude 和 ChatGPT 无法连接 `localhost`，需要公网 HTTPS 端点；托管端点计划在 0.2.1 提供，本版不包含。
+
+MCP server 与 DSH 插件共用文献库格式。可用 `--library <dir>` 或 `REFKEEPER_LIBRARY_DIR` 指定共享目录；`--library` 优先级更高。独立服务默认文献库为 `~/.dsh-refkeeper`（Windows：`%USERPROFILE%/.dsh-refkeeper`）。隐私模式（`REFKEEPER_PRIVATE_MODE=1`）不会发出注册表请求；本地文献库仍可读取，保存均为手动/未经核验。
+
+### 客户端配置
+
+将配置合并到客户端已有的 MCP 配置中，不要覆盖其他服务。stdio 示例均通过 `npx` 固定使用 0.2.0。
+
+**Claude Desktop** — macOS：`~/Library/Application Support/Claude/claude_desktop_config.json`（Windows：`%APPDATA%\Claude\claude_desktop_config.json`）：
+
+```json
+{
+  "mcpServers": {
+    "refkeeper": {
+      "command": "npx",
+      "args": ["-y", "--package=dsh-refkeeper@0.2.0", "refkeeper-mcp"]
+    }
+  }
+}
+```
+
+**Claude Code** — 先启动上面的 HTTP 服务，再注册：
+
+```sh
+claude mcp add --transport http refkeeper http://127.0.0.1:3001/mcp
+```
+
+**Cursor** — `~/.cursor/mcp.json` 或项目级 `.cursor/mcp.json`（根键 `mcpServers`）：
+
+```json
+{
+  "mcpServers": {
+    "refkeeper": {
+      "command": "npx",
+      "args": ["-y", "--package=dsh-refkeeper@0.2.0", "refkeeper-mcp"]
+    }
+  }
+}
+```
+
+**Google Antigravity** — `~/.gemini/config/mcp_config.json`（根键 `mcpServers`）：
+
+```json
+{
+  "mcpServers": {
+    "refkeeper": {
+      "command": "npx",
+      "args": ["-y", "--package=dsh-refkeeper@0.2.0", "refkeeper-mcp"]
+    }
+  }
+}
+```
+
+**Codex / ChatGPT 桌面版** — Codex：将以下配置加入 `~/.codex/config.toml`（或受信任项目的 `.codex/config.toml`）：
+
+```toml
+[mcp_servers.refkeeper]
+command = "npx"
+args = ["-y", "--package=dsh-refkeeper@0.2.0", "refkeeper-mcp"]
+```
+
+ChatGPT 桌面版的自定义 MCP server 需在界面中配置公网 HTTPS 地址，例如 `https://<public-host>/mcp`，无法连接此回环服务；Claude 网页版同样需要 HTTPS。
+
+**VS Code** — 添加到工作区 `.vscode/mcp.json`：
+
+```json
+{
+  "servers": {
+    "refkeeper": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "--package=dsh-refkeeper@0.2.0", "refkeeper-mcp"]
+    }
+  }
+}
+```
+
+**Gemini CLI** — 先启动上面的 HTTP 服务，再运行：
+
+```sh
+gemini mcp add --transport http refkeeper http://127.0.0.1:3001/mcp
+```
+
+**WorkBuddy** — `~/.workbuddy/connectors/default/mcp.json`（根键 `mcpServers`）：
+
+```json
+{
+  "mcpServers": {
+    "refkeeper": {
+      "command": "npx",
+      "args": ["-y", "--package=dsh-refkeeper@0.2.0", "refkeeper-mcp"]
+    }
+  }
+}
+```
 
 ## 支持的标识符
 
@@ -294,64 +403,6 @@ refs/exports/           默认导出目录
 - 默认情况下，注册表核验会将文献标题及核验所需的可用标识符发送到相关的配置端点：Crossref、DataCite、OpenAlex、arXiv、PubMed 和 Open Library。每个来源都可单独配置基础 URL；请求会附带可选的 `mailto` 联系地址。
 - 隐私模式需主动开启；开启后，捕获、`ref_verify`、`/refs verify`、重新核验和非手动提升都不会产生任何注册表出站请求，因此不会发送标题或标识符。捕获仍会将条目作为手动记录保存，并标记为**未经核验**；仍可手动确认或使用 `--manual` 提升，但不会声称这些文献经过注册表核对。
 - 注解使用会话里已经配置的模型，插件本身不持有 API key。没有埋点。文献库就是一个本地文件。
-
-## MCP 服务
-
-npm 包提供六个 MCP 工具：`ref_extract`、`ref_verify`、`ref_export`，以及工作区文献库的 `ref_library_list`、`ref_library_get`、`ref_library_save`。文献库工具与 DSH 共用 `refs/` 存储格式。`ref_library_save` 不会发起注册表请求，始终保存为手动/未经核验记录；`ref_verify` 是单独的显式操作，不会自动提升已保存记录。隐私模式会阻止注册表请求，但仍允许本地文献库读写。
-
-本包支持两种传输。默认仍为供本地客户端使用的 stdio；另有独立的 `refkeeper-mcp-http` 命令提供 Streamable HTTP。两个传输共用同一磁盘文献库格式与目录设置。
-
-### Stdio
-
-将以下配置合并到客户端已有的 `mcpServers` 对象中，不要覆盖其他服务：
-
-```json
-{
-  "mcpServers": {
-    "refkeeper": {
-      "command": "npx",
-      "args": ["-y", "--package=dsh-refkeeper", "refkeeper-mcp"],
-      "env": { "REFKEEPER_PRIVATE_MODE": "1" }
-    }
-  }
-}
-```
-
-### Streamable HTTP
-
-在终端启动无鉴权的本地服务：
-
-```sh
-npx -y --package=dsh-refkeeper refkeeper-mcp-http --host 127.0.0.1 --port 3001
-```
-
-`--host` 默认 `127.0.0.1`，`--port` 默认 `3001`，MCP 路径为 `/mcp`。服务会打印 `未启用鉴权，仅供本机使用`。服务没有鉴权，请保持回环地址默认值；自定义非回环 `--host` 可能让可达设备访问全部 MCP 工具，只能在受控网络中使用。`--library <dir>` 与 `REFKEEPER_LIBRARY_DIR` 沿用 stdio 的优先级及目录语义。HTTP 客户端必须允许连接本机 `127.0.0.1:3001`。
-
-### 客户端配置
-
-按每个客户端的配置界面或文件操作；合并现有 MCP 配置，不要覆盖其他服务。
-
-- **Claude Desktop：** 官方桌面配置文档说明本地 stdio 配置，尚不能据此断言支持远程 HTTP。macOS：`~/Library/Application Support/Claude/claude_desktop_config.json`；Windows：`%APPDATA%\Claude\claude_desktop_config.json`。使用上面的 stdio 配置。[官方文档](https://modelcontextprotocol.io/docs/2026-07-28/develop/connect-local-servers.md)
-- **Claude Code：** stdio 可用项目 `.mcp.json` 或用户/本地作用域；HTTP 可运行 `claude mcp add --transport http refkeeper http://127.0.0.1:3001/mcp`。[官方文档](https://code.claude.com/docs/en/mcp.md)
-- **Cursor：** 项目配置文件为 `.cursor/mcp.json`。HTTP 使用根级 `mcpServers` 项：`{"refkeeper":{"url":"http://127.0.0.1:3001/mcp"}}`；stdio 使用上面的 JSON。[官方文档](https://cursor.com/docs/mcp)
-- **Codex：** 配置文件为 `~/.codex/config.toml` 或受信任项目中的 `.codex/config.toml`。HTTP 可在 `[mcp_servers.refkeeper]` 中设置 `url = "http://127.0.0.1:3001/mcp"`；stdio 使用 `command = "npx"` 及 `args = ["-y", "--package=dsh-refkeeper", "refkeeper-mcp"]`。[官方文档](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)
-- **ChatGPT 桌面版：** 配置入口为 **Plugins → + → Add custom MCP server**。在服务 URL 栏粘贴 `https://<public-host>/mcp`，或使用 Secure MCP Tunnel 提供的 URL 与 `tunnel_id`。没有本地配置文件通路，且不能直接连接回环地址；不承诺 Free 套餐可用。[官方文档](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)
-- **Google Antigravity：** 在 MCP Store 添加服务，或编辑 `mcp_config.json`（根级 `mcpServers`）。可复制此 Streamable HTTP 配置：
-
-  ```json
-  {
-    "mcpServers": {
-      "refkeeper": {
-        "serverUrl": "http://127.0.0.1:3001/mcp"
-      }
-    }
-  }
-  ```
-
-  本地 stdio 使用 `command`、`args`、`env`。[官方文档](https://antigravity.google/docs/mcp)
-- **VS Code Copilot：** 选择 **Chat → Open Customizations → MCP Servers → Add Server**。引导流程可生成工作区根目录 `.mcp.json`。HTTP 选择 HTTP 并粘贴 `http://127.0.0.1:3001/mcp`；本地 stdio 选择 Command，命令 `npx`，参数 `-y --package=dsh-refkeeper refkeeper-mcp`。官方文档说明了引导配置流程；未核实其 JSON schema，因此不手写猜测。[官方文档](https://code.visualstudio.com/docs/agent-customization/mcp-servers)
-
-本地检出时，可将 stdio 配置的 `command` 设为 `node`，并将 `args` 设为 `["/absolute/path/to/dsh-refkeeper/lib/mcp.js"]`。本包要求 Node `^22.19.0` 或 `>=24.0.0`。自动化测试覆盖 stdio 与 Streamable HTTP JSON-RPC，并测试经 HTTP 保存的文献可由 stdio 列出；测试不会启动客户端 GUI。
 
 ## 开发
 

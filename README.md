@@ -4,7 +4,7 @@
 
 ![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg) [![npm](https://img.shields.io/npm/v/dsh-refkeeper.svg)](https://www.npmjs.com/package/dsh-refkeeper) [![Awesome DSH Plugin](https://awesome-dsh-plugin.com/badge.svg)](https://awesome-dsh-plugin.com)
 
-Long research conversations scatter citations across turns, tool results and summaries. dsh-refkeeper extracts references from the conversation you choose, checks their metadata against six scholarly registries, and turns them into traceable entries with annotations and BibTeX, RIS and CSL-JSON export. DataCite can search technical report numbers, and Open Library can find book candidates from ISBNs. A lookup hit is not verification: the title, year and first-author checks still apply, and an ISBN without a title remains quarantined. A registry disagreement is kept in quarantine instead of being treated as verified.
+Long research conversations scatter citations across turns, tool results and summaries. dsh-refkeeper extracts references from the conversation you choose, checks their metadata against six scholarly registries and fills each entry with what the registries returned — the full author list, the journal, the volume and pages, the publisher, the DOI — turning them into traceable entries with annotations and BibTeX, RIS and CSL-JSON export. DataCite can search technical report numbers, and Open Library can find book candidates from ISBNs. A lookup hit is not verification: the title, year and first-author checks still apply, and an ISBN without a title remains quarantined. A registry disagreement is kept in quarantine instead of being treated as verified.
 
 ![The capture panel in the top-right corner](docs/images/panel-en.png)
 
@@ -12,15 +12,126 @@ If this plugin saves you time, a star on GitHub helps other people find it. If y
 
 ## Contents
 
-[Features](#what-it-does) · [Supported identifiers](#supported-identifiers) · [Supported reference formats](#supported-reference-formats) · [Why this matters](#why-not-just-copy-the-citations-by-hand) · [Install](#install) · [Use](#use) · [Output](#what-the-output-looks-like) · [Verification](#how-a-paper-is-accepted-or-rejected) · [Privacy](#data-and-privacy) · [Development](#development) · [Changelog](#changelog) · [License](#license)
+[Features](#what-it-does) · [MCP server](#mcp-server) · [Supported identifiers](#supported-identifiers) · [Supported reference formats](#supported-reference-formats) · [Why this matters](#why-not-just-copy-the-citations-by-hand) · [Install](#install) · [Use](#use) · [Output](#what-the-output-looks-like) · [Verification](#how-a-paper-is-accepted-or-rejected) · [Privacy](#data-and-privacy) · [Development](#development) · [Changelog](#changelog) · [License](#license)
 
 ## What it does
 
 - **Collects citations.** Scope can be one turn, the last N turns, or the whole session. It recognises DOIs, arXiv ids, PMIDs, PMCIDs, ISBNs and report numbers, and also reference lines written in APA, GB/T 7714, IEEE, BibTeX or Vancouver style. Supported historical arXiv category IDs — for example, `math.GT/0309136` and `cs/0112017` — are recognised too.
 - **Checks them against registries.** An entry is accepted only if the title matches, the year is within one year, the first author matches, and at least one registry returned a record. There are six registries: Crossref, OpenAlex, arXiv, DataCite, PubMed and Open Library.
+- **Fills in what the registries know.** A capture gives you a title and a
+  first author; the registries give you the rest — the full author list, the
+  journal or publisher, the volume, issue and pages, and the DOI. What lands
+  in the entry is what the registry returned, not what the conversation
+  happened to contain.
 - **Writes annotations.** After a capture, the model already running the session writes four short fields per entry: a summary, why the paper is relevant here, a supporting quote, and caveats. A quote that does not appear in the conversation is dropped.
 - **Exports.** BibTeX, RIS, explicit CSL-JSON, or both (BibTeX + RIS). The export can cover the last capture, the entries you ticked, or the whole library. PMIDs and PMCIDs go into the export as well.
 - **Says where the references are stored.** After a capture the panel tells you how many references it stored and that they live in the workspace's `refs/refs.json`. The folder below is where the `.bib`, `.ris` and `.json` export files are written, not where the library is.
+
+## MCP server
+
+Version 0.2.0 also ships a standalone MCP server with six tools: `ref_extract`, `ref_verify`, `ref_export`, `ref_library_list`, `ref_library_get`, and `ref_library_save`. The server is independent of DSH and shares its extraction, verification, export, and `refs/` library formats; point both clients at the same library directory to share entries.
+
+There are two transports: local **stdio** (`refkeeper-mcp`) and **Streamable HTTP** (`refkeeper-mcp-http`). Stdio is the default for local clients. Start the HTTP server with:
+
+```sh
+npx -y --package=dsh-refkeeper@0.2.0 refkeeper-mcp-http --host 127.0.0.1 --port 3001
+```
+
+It serves `http://127.0.0.1:3001/mcp` by default. The server has no authentication; keep the loopback default. Exposing a non-loopback host makes every MCP tool reachable to clients on that network. Browser-based Claude and ChatGPT clients cannot reach `localhost` and require a public HTTPS endpoint; a hosted endpoint is planned for 0.2.1, not included here.
+
+The MCP server and DSH plugin use the same library format. Set `--library <dir>` or `REFKEEPER_LIBRARY_DIR` to share a directory; `--library` takes precedence. The default standalone library is `~/.dsh-refkeeper` (`%USERPROFILE%/.dsh-refkeeper` on Windows). Private mode (`REFKEEPER_PRIVATE_MODE=1`) makes no registry requests; local library reads remain available and saves stay manual/unverified.
+
+### Client setup
+
+Merge each entry into the client’s existing configuration; do not replace other MCP servers. Local stdio examples use `npx` pinned to 0.2.0.
+
+**Claude Desktop** — macOS `~/Library/Application Support/Claude/claude_desktop_config.json` (Windows: `%APPDATA%\Claude\claude_desktop_config.json`):
+
+```json
+{
+  "mcpServers": {
+    "refkeeper": {
+      "command": "npx",
+      "args": ["-y", "--package=dsh-refkeeper@0.2.0", "refkeeper-mcp"]
+    }
+  }
+}
+```
+
+**Claude Code** — start the HTTP server above, then register it:
+
+```sh
+claude mcp add --transport http refkeeper http://127.0.0.1:3001/mcp
+```
+
+**Cursor** — `~/.cursor/mcp.json` or project `.cursor/mcp.json` (root key `mcpServers`):
+
+```json
+{
+  "mcpServers": {
+    "refkeeper": {
+      "command": "npx",
+      "args": ["-y", "--package=dsh-refkeeper@0.2.0", "refkeeper-mcp"]
+    }
+  }
+}
+```
+
+**Google Antigravity** — `~/.gemini/config/mcp_config.json` (root key `mcpServers`):
+
+```json
+{
+  "mcpServers": {
+    "refkeeper": {
+      "command": "npx",
+      "args": ["-y", "--package=dsh-refkeeper@0.2.0", "refkeeper-mcp"]
+    }
+  }
+}
+```
+
+**Codex / ChatGPT desktop** — Codex: add this to `~/.codex/config.toml` (or a trusted project `.codex/config.toml`):
+
+```toml
+[mcp_servers.refkeeper]
+command = "npx"
+args = ["-y", "--package=dsh-refkeeper@0.2.0", "refkeeper-mcp"]
+```
+
+ChatGPT desktop’s custom MCP server UI instead requires a public HTTPS URL such as `https://<public-host>/mcp`; it cannot connect to this loopback server. Claude web has the same HTTPS requirement.
+
+**VS Code** — add to workspace `.vscode/mcp.json`:
+
+```json
+{
+  "servers": {
+    "refkeeper": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "--package=dsh-refkeeper@0.2.0", "refkeeper-mcp"]
+    }
+  }
+}
+```
+
+**Gemini CLI** — start the HTTP server above, then run:
+
+```sh
+gemini mcp add --transport http refkeeper http://127.0.0.1:3001/mcp
+```
+
+**WorkBuddy** — `~/.workbuddy/connectors/default/mcp.json` (root key `mcpServers`):
+
+```json
+{
+  "mcpServers": {
+    "refkeeper": {
+      "command": "npx",
+      "args": ["-y", "--package=dsh-refkeeper@0.2.0", "refkeeper-mcp"]
+    }
+  }
+}
+```
 
 ## Supported identifiers
 
@@ -299,66 +410,6 @@ All plain JSON and Markdown, so they can be committed with the manuscript and di
 - By default, registry verification sends a reference's title and any available identifier needed for the check to the relevant configured registry endpoint(s): Crossref, DataCite, OpenAlex, arXiv, PubMed, and Open Library. Each source uses its own configurable base URL; an optional `mailto` contact address is included in requests.
 - Private mode is opt-in and disables all outbound registry requests for capture, `ref_verify`, `/refs verify`, re-verification, and non-manual promotion, so no titles or identifiers are sent. Capture still saves entries as manual and marks them **not verified**; manual confirmation or `--manual` promotion remains available. It does not claim those references were registry-checked.
 - Annotations use the model already configured in the session; the plugin holds no API key of its own. No telemetry. The library is a local file.
-
-## MCP server
-
-The package also installs a stdio MCP server as `refkeeper-mcp`. It exposes `ref_extract`, `ref_verify`, `ref_export`, and the workspace-backed `ref_library_list`, `ref_library_get`, and `ref_library_save` tools. The library tools share the DSH `refs/` format. `ref_export` renders only records supplied in the tool request. `ref_library_save` never makes registry requests and always records an unverified/manual entry; `ref_verify` is a separate, explicit operation and does not promote a saved entry. In private mode, `ref_verify` makes no registry requests, but local library reads and writes remain available.
-
-The library directory defaults to `~/.dsh-refkeeper` (Windows: `%USERPROFILE%/.dsh-refkeeper`). Override it with `REFKEEPER_LIBRARY_DIR` or `--library <dir>`; the CLI option takes precedence over the environment variable. Read-only list/get calls do not create a missing directory; the first save creates it. To share a DSH workspace library, set the directory to that workspace root so MCP and DSH use the same `refs/` files.
-
-The package supports two transports. Stdio remains the default for local clients. Streamable HTTP is available as a separate `refkeeper-mcp-http` command; it serves `http://127.0.0.1:3001/mcp` by default. Both transports use the same on-disk library format and directory options.
-
-### Stdio
-
-Merge this entry into the client’s existing `mcpServers` object (do not replace other servers):
-
-```json
-{
-  "mcpServers": {
-    "refkeeper": {
-      "command": "npx",
-      "args": ["-y", "--package=dsh-refkeeper", "refkeeper-mcp"],
-      "env": { "REFKEEPER_PRIVATE_MODE": "1" }
-    }
-  }
-}
-```
-
-### Streamable HTTP
-
-Start the unauthenticated local server in a terminal:
-
-```sh
-npx -y --package=dsh-refkeeper refkeeper-mcp-http --host 127.0.0.1 --port 3001
-```
-
-`--host` defaults to `127.0.0.1`; `--port` defaults to `3001`. The MCP endpoint is `/mcp`. The server prints `未启用鉴权，仅供本机使用`. There is no authentication: keep the loopback default. Setting a non-loopback `--host` may expose all MCP tools to reachable machines; do so only on a network you control. `--library <dir>` and `REFKEEPER_LIBRARY_DIR` use the same precedence and directory as stdio. HTTP clients must allow local connections to `127.0.0.1:3001`.
-
-### Client setup
-
-Use each client’s own configuration UI/file; merge rather than overwrite existing MCP entries.
-
-- **Claude Desktop:** local stdio only in the documented desktop config. macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`; Windows: `%APPDATA%\Claude\claude_desktop_config.json`. Use the stdio JSON above. [Official guide](https://modelcontextprotocol.io/docs/2026-07-28/develop/connect-local-servers.md)
-- **Claude Code:** stdio uses project `.mcp.json` or user/local scope. For HTTP: `claude mcp add --transport http refkeeper http://127.0.0.1:3001/mcp`. [Official guide](https://code.claude.com/docs/en/mcp.md)
-- **Cursor:** project `.cursor/mcp.json`. For HTTP, use a root `mcpServers` entry: `{"refkeeper":{"url":"http://127.0.0.1:3001/mcp"}}`; stdio uses the JSON above. [Official guide](https://cursor.com/docs/mcp)
-- **Codex:** use `~/.codex/config.toml` or a trusted project `.codex/config.toml`. For HTTP, add `[mcp_servers.refkeeper]` with `url = "http://127.0.0.1:3001/mcp"`; for stdio, use `command = "npx"` and `args = ["-y", "--package=dsh-refkeeper", "refkeeper-mcp"]`. [Official guide](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)
-- **ChatGPT desktop:** open **Plugins → + → Add custom MCP server**. Paste `https://<public-host>/mcp` as the server URL, or use the URL and `tunnel_id` provided by Secure MCP Tunnel. ChatGPT does not connect directly to a loopback server and has no local config file for this flow; no Free-tier availability is implied. [Official guide](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)
-- **Google Antigravity:** configure through the MCP Store or `mcp_config.json` (root key `mcpServers`). Copy this Streamable HTTP entry:
-
-  ```json
-  {
-    "mcpServers": {
-      "refkeeper": {
-        "serverUrl": "http://127.0.0.1:3001/mcp"
-      }
-    }
-  }
-  ```
-
-  Local stdio uses `command`, `args`, and `env`. [Official guide](https://antigravity.google/docs/mcp)
-- **VS Code Copilot:** choose **Chat → Open Customizations → MCP Servers → Add Server**. The guided flow can save a workspace `.mcp.json`. For HTTP, choose HTTP and paste `http://127.0.0.1:3001/mcp` in the URL field. For local stdio, choose Command and use executable `npx` with arguments `-y --package=dsh-refkeeper refkeeper-mcp`. The guide documents the UI flow; use it to generate the file instead of guessing a JSON schema. [Official guide](https://code.visualstudio.com/docs/agent-customization/mcp-servers)
-
-For a local checkout instead of `npx`, set `command` to `node` and `args` to `["/absolute/path/to/dsh-refkeeper/lib/mcp.js"]`. The package requires Node `^22.19.0` or `>=24.0.0`. Automated tests exercise stdio and Streamable HTTP JSON-RPC, including a reference saved over HTTP and listed over stdio; they do not launch client GUIs.
 
 ## Development
 

@@ -4,6 +4,17 @@ import { createInterface } from 'node:readline'
 import { describe, expect, it } from 'vitest'
 import { LATEST_PROTOCOL_VERSION } from '@modelcontextprotocol/server'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { containerTitleForRegistryRecord } from '../src/mcp/server.ts'
+
+describe('verified registry publisher metadata', () => {
+  it('omits a container title that only differs from publisher by case or whitespace', () => {
+    expect(containerTitleForRegistryRecord('Plenum Press', ' plenum   press ')).toBeUndefined()
+  })
+
+  it('keeps a genuinely distinct container title', () => {
+    expect(containerTitleForRegistryRecord('Water Resources Research', 'Wiley')).toBe('Water Resources Research')
+  })
+})
 
 const mcpEntry = fileURLToPath(new URL('../lib/mcp.js', import.meta.url))
 

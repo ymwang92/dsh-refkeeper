@@ -1,5 +1,43 @@
 # Changelog
 
+## 0.2.0 — 2026-12-09
+
+### Added
+
+- A host-independent MCP server with six tools and stdio/Streamable HTTP transports, sharing extraction, verification and export logic with the DSH plugin.
+- A shared reference library: entries read or written by MCP and DSH live in the same `refs/` directory.
+- The panel and exports now display ISBN, report number, LCCN, OCLC and Open Library ID.
+
+### Fixed
+
+- Journal-style reference lines (`Author. “Title.” Journal Volume (Year): Pages.`) are now recognized.
+- Small-caps `<scp>` tags and LaTeX escapes in registry titles are cleaned up.
+- Duplicate authors returned by registries are merged.
+- A timeout from one registry no longer vetoes evidence found by other sources.
+- Truncated captures now report how much text was scanned and what was not scanned.
+
+Tests: 38 files / 575 tests.
+
+### 中文
+
+### 新增
+
+- 新增与宿主无关的 MCP server，提供六个工具和 stdio、Streamable HTTP 两种传输，并与 DSH 插件共用提取、核验和导出逻辑。
+- 新增共享文献库：MCP 与 DSH 插件读写的条目都存放在同一 `refs/` 目录中。
+- 面板和导出现在会显示 ISBN、报告号、LCCN、OCLC 与 Open Library ID。
+
+### 修复
+
+- 现在可以识别期刊式参考文献行（作者. “题名.” 期刊 卷 (年份): 页码）。
+- 清理注册表题名中的 small-caps `<scp>` 标签和 LaTeX 转义。
+- 合并注册表返回的重复作者。
+- 一个注册表超时不再否决其他来源已经找到的证据。
+- 对话捕获被截断时，现在会说明已扫描的文本量以及未扫描的部分。
+
+测试：38 个文件 / 575 项。
+
+---
+
 ## 0.1.8 — 2026-11-26
 
 ### Added
