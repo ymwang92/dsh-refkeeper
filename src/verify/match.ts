@@ -60,7 +60,15 @@ export function titleSimilarity(a: string, b: string): number {
   return jaccard(a, b)
 }
 
-/** Condition 1: strong overlap, per the plan's dual threshold. */
+/**
+ * Pass rule is distinct from the numeric `titleSimilarity` report score.
+ * Latin titles pass if Jaccard OR edit similarity is >= 0.95, otherwise both
+ * must be >= 0.85; CJK titles use Dice >= 0.90. Since `editSimilarity` runs on
+ * `titleKey` (letters/digits only), it ignores whitespace: `Coweeta` vs
+ * `C oweeta` can report Jaccard 0.7222 yet edit similarity 1.0 and pass.
+ * The judge's MIN_RECORD_SCORE 0.75 is a separate record-selection gate, not
+ * this title predicate. This existing spacing tolerance is documented, not changed.
+ */
 export function titleMatches(candidateTitle: string, recordTitle: string): boolean {
   if (hasCjk(candidateTitle) || hasCjk(recordTitle)) {
     return diceBigrams(foldText(candidateTitle), foldText(recordTitle)) >= TITLE.cjkDice

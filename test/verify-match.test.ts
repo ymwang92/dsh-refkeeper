@@ -27,6 +27,14 @@ describe('titleMatches', () => {
     expect(titleMatches('Deep Residual Learning for Image Recognition', 'Deep  residual learning, for image recognition')).toBe(true)
   })
 
+  it('allows a low reported Jaccard score through the strong edit threshold', () => {
+    const candidateTitle = 'Watershed memory at the Coweeta Hydrologic Laboratory: The effect of past precipitation and storage on hydrologic response'
+    const recordTitle = 'Watershed memory at the C oweeta H ydrologic L aboratory: The effect of past precipitation and storage on hydrologic response'
+    expect(titleSimilarity(candidateTitle, recordTitle)).toBeCloseTo(0.7222222222222222, 12)
+    expect(editSimilarity(candidateTitle, recordTitle)).toBe(1)
+    expect(titleMatches(candidateTitle, recordTitle)).toBe(true)
+  })
+
   it('rejects a subtitle extension under the plan thresholds', () => {
     // Deliberate: §5.3 requires Jaccard and edit similarity both >= 0.85, and
     // "…: a survey" is a different work often enough to be worth the miss.

@@ -283,9 +283,10 @@ export declare function diceBigrams(a: string, b: string): number;
  * Strip Markdown decoration that chat text carries but a reference field must
  * not: blockquote markers (`> Daly, C.`), list bullets, emphasis asterisks
  * (`*International Journal of Climatology*`), backticks and scriptio continua
- * underscores. A model answer renders a citation line as a quotation, so this
- * runs before parsing rather than after — otherwise the marker becomes part of
- * the stored author or journal name.
+ * underscores, and paired lowercase registry `<scp>...</scp>` wrappers
+ * (retaining their text). Model answers often quote citation lines, so cleanup
+ * runs before parsing; otherwise markup could become part of a stored author or
+ * journal name.
  */
 export declare function stripMarkup(input: string): string;
 /**
@@ -324,7 +325,15 @@ export declare function editSimilarity(a: string, b: string): number;
  * and to the subtitle suffixes registries add.
  */
 export declare function titleSimilarity(a: string, b: string): number;
-/** Condition 1: strong overlap, per the plan's dual threshold. */
+/**
+ * Pass rule is distinct from the numeric `titleSimilarity` report score.
+ * Latin titles pass if Jaccard OR edit similarity is >= 0.95, otherwise both
+ * must be >= 0.85; CJK titles use Dice >= 0.90. Since `editSimilarity` runs on
+ * `titleKey` (letters/digits only), it ignores whitespace: `Coweeta` vs
+ * `C oweeta` can report Jaccard 0.7222 yet edit similarity 1.0 and pass.
+ * The judge's MIN_RECORD_SCORE 0.75 is a separate record-selection gate, not
+ * this title predicate. This existing spacing tolerance is documented, not changed.
+ */
 export declare function titleMatches(candidateTitle: string, recordTitle: string): boolean;
 /** Condition 2: years within one, both known. An unknown year never matches. */
 export declare function yearMatches(candidateYear: number | undefined, recordYear: number | undefined): boolean;

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Candidate } from '../src/core/candidates.ts'
+import { stripMarkup } from '../src/core/text.ts'
 import {
   candidateFromModel,
   dedupeKey,
@@ -118,6 +119,26 @@ describe('extractCandidates', () => {
     )
     expect(candidate.title).toContain('C_oweeta')
     expect(candidate.title).not.toContain('C_ oweeta')
+  })
+
+  it('unwraps paired lowercase scp tags while preserving other tags and ordinary spaces', () => {
+    expect(stripMarkup('<scp>C</scp>oweeta')).toBe('Coweeta')
+    expect(stripMarkup('<scp>C</scp>oweeta <i>Hydrologic</i> <sub>Lab</sub> <sup>1</sup>'))
+      .toBe('Coweeta <i>Hydrologic</i> <sub>Lab</sub> <sup>1</sup>')
+    expect(stripMarkup('<SCP>C</SCP>oweeta')).toBe('<SCP>C</SCP>oweeta')
+    expect(stripMarkup('C oweeta Hydrologic L aboratory')).toBe('C oweeta Hydrologic L aboratory')
+  })
+
+  it('strips Crossref small-caps tags from extracted journal titles', () => {
+    const candidate = citationCandidate(
+      'Nippgen, Fabian, et al. "Watershed memory at the <scp>C</scp>oweeta Hydrologic L<scp>ab</scp>oratory: The effect of past precipitation and storage on hydrologic response." Water Resources Research 52.3 (2016): 1673-1695.',
+      8,
+    )
+    expect(candidate.title).toBe(
+      'Watershed memory at the Coweeta Hydrologic Laboratory: The effect of past precipitation and storage on hydrologic response',
+    )
+    expect(candidate.title).not.toContain('<scp>')
+    expect(candidate.title).not.toContain('</scp>')
   })
 })
 

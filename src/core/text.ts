@@ -79,9 +79,10 @@ export function diceBigrams(a: string, b: string): number {
  * Strip Markdown decoration that chat text carries but a reference field must
  * not: blockquote markers (`> Daly, C.`), list bullets, emphasis asterisks
  * (`*International Journal of Climatology*`), backticks and scriptio continua
- * underscores. A model answer renders a citation line as a quotation, so this
- * runs before parsing rather than after — otherwise the marker becomes part of
- * the stored author or journal name.
+ * underscores, and paired lowercase registry `<scp>...</scp>` wrappers
+ * (retaining their text). Model answers often quote citation lines, so cleanup
+ * runs before parsing; otherwise markup could become part of a stored author or
+ * journal name.
  */
 export function stripMarkup(input: string): string {
   return collapseSpace(
@@ -92,6 +93,9 @@ export function stripMarkup(input: string): string {
       .replace(/^[ \t]*[•·][ \t]*/gmu, '')
       .replace(/^[ \t]*[-+][ \t]+/gmu, '')
       .replace(/\\([_&%$#{}])/gu, '$1')
+      // Crossref uses paired lowercase scp tags to wrap small-cap glyphs.
+      // Keep their text; do not infer word repairs from ordinary whitespace.
+      .replace(/<scp>([\s\S]*?)<\/scp>/gu, '$1')
       // emphasis and code markers; `*` never occurs in a real citation field
       .replace(/[*`]+/gu, '')
       .replace(/(?<![\p{L}\p{N}])_([^_\n]+)_(?![\p{L}\p{N}])/gu, '$1'),
