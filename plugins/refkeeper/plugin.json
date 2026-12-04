@@ -1,0 +1,18 @@
+{
+  "name": "refkeeper",
+  "version": "0.2.0",
+  "description": "Collect, verify and export the references a conversation cited.",
+  "author": {
+    "name": "ymwang92"
+  },
+  "homepage": "https://www.npmjs.com/package/dsh-refkeeper",
+  "repository": "https://github.com/ymwang92/dsh-refkeeper",
+  "license": "MIT",
+  "keywords": [
+    "reference",
+    "bibliography",
+    "citation",
+    "mcp",
+    "research"
+  ]
+}

@@ -4,6 +4,8 @@
 
 ![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg) [![npm](https://img.shields.io/npm/v/dsh-refkeeper.svg)](https://www.npmjs.com/package/dsh-refkeeper) [![Awesome DSH Plugin](https://awesome-dsh-plugin.com/badge.svg)](https://awesome-dsh-plugin.com)
 
+**两种用法：** 本仓库同时提供 DSH 插件（`npm install dsh-refkeeper`）和插件市场；插件市场可将 MCP server 接入 Claude Code、Codex、Cursor、Antigravity、VS Code、GitHub Copilot、Gemini CLI 和 WorkBuddy。
+
 长篇研究对话中的引文常散落在不同轮次、工具结果和摘要里。dsh-refkeeper 会从你选定的对话中提取引用，用六个学术注册表核对元数据，并用注册表返回的信息补全条目——完整作者列表、期刊、卷期页、出版社与 DOI，再整理为可追溯的文献条目并支持注解及 BibTeX、RIS 和 CSL-JSON 导出。报告号可由 DataCite 搜索，ISBN 可由 Open Library 查找图书候选；查询命中不等于核验，仍须通过标题、年份和第一作者三项比对，只有 ISBN 而没有标题的条目仍会进入隔离区。注册表明确不一致的条目也会留在隔离区，不会被当成已核实文献。
 
 ![右上角的捕获面板](docs/images/panel.png)
@@ -130,6 +132,17 @@ gemini mcp add --transport http refkeeper http://127.0.0.1:3001/mcp
   }
 }
 ```
+
+### 作为插件安装
+
+在客户端安装市场插件，即可接入本仓库提供的 MCP server：
+
+- **Claude Code：** `claude plugin marketplace add ymwang92/dsh-refkeeper`
+- **Codex / ChatGPT：** 请工作区管理员导入 GitHub 仓库 `https://github.com/ymwang92/dsh-refkeeper`。
+- **WorkBuddy：** `/plugin marketplace add ymwang92/dsh-refkeeper`
+- **Cursor：** 运行 `/add-plugin`，或从 Cursor 的 marketplace 导入此仓库。
+
+这些市场插件会通过 `npx` 从 npm 下载 `dsh-refkeeper`，因此安装前必须先在 npm 发布对应版本。CI 会同时校验市场清单与 npm 包的版本。
 
 ## 支持的标识符
 

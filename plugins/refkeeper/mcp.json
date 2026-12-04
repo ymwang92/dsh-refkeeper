@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "refkeeper": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "--package=dsh-refkeeper@0.2.0",
+        "refkeeper-mcp"
+      ]
+    }
+  }
+}

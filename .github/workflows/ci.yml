@@ -17,6 +17,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
+      - run: node scripts/check-manifests.mjs
       - run: npm run build
       - run: npm run test
       - name: Fail if the committed lib/ is out of date

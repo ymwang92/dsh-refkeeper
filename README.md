@@ -4,6 +4,8 @@
 
 ![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg) [![npm](https://img.shields.io/npm/v/dsh-refkeeper.svg)](https://www.npmjs.com/package/dsh-refkeeper) [![Awesome DSH Plugin](https://awesome-dsh-plugin.com/badge.svg)](https://awesome-dsh-plugin.com)
 
+**Two ways to use it:** This repository ships the DSH plugin (`npm install dsh-refkeeper`) and a plugin marketplace that connects its MCP server to Claude Code, Codex, Cursor, Antigravity, VS Code, GitHub Copilot, Gemini CLI, and WorkBuddy.
+
 Long research conversations scatter citations across turns, tool results and summaries. dsh-refkeeper extracts references from the conversation you choose, checks their metadata against six scholarly registries and fills each entry with what the registries returned — the full author list, the journal, the volume and pages, the publisher, the DOI — turning them into traceable entries with annotations and BibTeX, RIS and CSL-JSON export. DataCite can search technical report numbers, and Open Library can find book candidates from ISBNs. A lookup hit is not verification: the title, year and first-author checks still apply, and an ISBN without a title remains quarantined. A registry disagreement is kept in quarantine instead of being treated as verified.
 
 ![The capture panel in the top-right corner](docs/images/panel-en.png)
@@ -132,6 +134,17 @@ gemini mcp add --transport http refkeeper http://127.0.0.1:3001/mcp
   }
 }
 ```
+
+### Install as a plugin
+
+Install the marketplace entry in your client to add the MCP server from this repository:
+
+- **Claude Code:** `claude plugin marketplace add ymwang92/dsh-refkeeper`
+- **Codex / ChatGPT:** ask a workspace administrator to import the GitHub repository `https://github.com/ymwang92/dsh-refkeeper`.
+- **WorkBuddy:** `/plugin marketplace add ymwang92/dsh-refkeeper`
+- **Cursor:** run `/add-plugin` or import this repository from Cursor’s marketplace.
+
+These marketplace entries use `npx` to download `dsh-refkeeper` from npm, so the matching package version must already be published to npm before installing the plugin. The marketplace and package versions are checked together in CI.
 
 ## Supported identifiers
 

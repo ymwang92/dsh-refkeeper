@@ -1,0 +1,17 @@
+{
+  "name": "ymwang-tools",
+  "owner": {
+    "name": "ymwang92"
+  },
+  "metadata": {
+    "description": "Marketplace plugins from ymwang92, including the dsh-refkeeper MCP client integration."
+  },
+  "plugins": [
+    {
+      "name": "refkeeper",
+      "source": "./plugins/refkeeper",
+      "description": "Collect, verify and export the references a conversation cited.",
+      "version": "0.2.0"
+    }
+  ]
+}
