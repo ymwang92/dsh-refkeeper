@@ -10,7 +10,11 @@ import {
   originValidationResponse,
   type McpHttpHandler,
 } from '@modelcontextprotocol/server'
-import { readStoreSettings } from '../host/store-command.js'
+import { normalizeDoi, normalizeIsbn, isValidIsbn10, isValidIsbn13 } from '../core/identifiers.js'
+import { readRegistrySettings } from '../host/store-command.js'
+import { LookupCache, lookupRecords, verifyCandidate, type LookupOptions } from '../verify/lookup.js'
+import { firstAuthorMatches, titleMatches, yearMatches } from '../verify/match.js'
+import type { SourceRecord } from '../verify/types.js'
 import { createRefkeeperMcpServer, resolveLibraryDirectory } from './server.js'
 
 export const MCP_HTTP_PATH = '/mcp'
@@ -21,6 +25,10 @@ export interface McpHttpCliOptions {
   readonly host: string
   readonly port: number
   readonly libraryDir: string
+  /** Injectable lookup behavior for deterministic route tests. */
+  readonly lookupOptions?: Omit<LookupOptions, 'privateMode'>
+  /** Injectable verifier for deterministic route tests. */
+  readonly verifier?: typeof verifyCandidate
 }
 
 export interface RunningMcpHttpServer {
@@ -131,11 +139,107 @@ async function sendWebResponse(response: Response, outgoing: ServerResponse): Pr
   await pipeline(Readable.fromWeb(response.body as unknown as import('node:stream/web').ReadableStream), outgoing)
 }
 
+const ZOTERO_SEARCH_PATH = '/zotero/search'
+
+function zoteroCreatorName(raw: string): string {
+  const name = raw.trim()
+  if (name === '' || name.includes(',')) return name
+  const parts = name.split(/\s+/u)
+  if (parts.length < 2) return name
+  const family = parts.pop() ?? ''
+  return family === '' ? name : `${family}, ${parts.join(' ')}`
+}
+
+function zoteroItemType(record: SourceRecord): 'journalArticle' | 'book' | 'report' | 'preprint' {
+  const type = record.type.toLowerCase()
+  if (record.source === 'openlibrary' || type.includes('book')) return 'book'
+  if (type.includes('report')) return 'report'
+  if (record.source === 'arxiv' || type.includes('preprint')) return 'preprint'
+  return 'journalArticle'
+}
+
+function zoteroItem(record: SourceRecord): Record<string, unknown> {
+  return {
+    itemType: zoteroItemType(record),
+    title: record.title,
+    creators: record.authors.map((author) => ({ creatorType: 'author', name: zoteroCreatorName(author) })),
+    ...(record.year === undefined ? {} : { date: String(record.year) }),
+    ...(record.doi === '' ? {} : { DOI: record.doi }),
+    ...(record.url === '' ? {} : { url: record.url }),
+    ...(record.container === '' ? {} : { publicationTitle: record.container }),
+    ...(record.volume === undefined ? {} : { volume: record.volume }),
+    ...(record.issue === undefined ? {} : { issue: record.issue }),
+    ...(record.pages === undefined ? {} : { pages: record.pages }),
+    ...(record.publisher === undefined ? {} : { publisher: record.publisher }),
+    ...(record.language === undefined ? {} : { language: record.language }),
+  }
+}
+
+async function searchZoteroItems(
+  search: URLSearchParams,
+  options: LookupOptions,
+  verifier: typeof verifyCandidate,
+): Promise<{ status: number; body: unknown }> {
+  const doiValues = search.getAll('doi').map((value) => value.trim()).filter(Boolean)
+  const isbnValues = search.getAll('isbn').map((value) => value.trim()).filter(Boolean)
+  if (doiValues.length > 1 || isbnValues.length > 1 || (doiValues.length > 0 && isbnValues.length > 0)) {
+    return { status: 400, body: { error: 'Provide one DOI or one ISBN, not both or repeated values' } }
+  }
+  if (doiValues.length === 0 && isbnValues.length === 0) return { status: 200, body: { items: [] } }
+
+  let identity: { doi: string } | { isbn: string }
+  if (doiValues.length === 1) {
+    const raw = doiValues[0]!.replace(/^https?:\/\/(?:dx\.)?doi\.org\//iu, '')
+    const doi = normalizeDoi(raw)
+    if (doi.length > 512 || !/^10\.\d{4,9}\/\S+$/iu.test(doi)) {
+      return { status: 400, body: { error: 'Invalid DOI' } }
+    }
+    identity = { doi }
+  } else {
+    const isbn = normalizeIsbn(isbnValues[0]!)
+    if (!isValidIsbn10(isbn) && !isValidIsbn13(isbn)) return { status: 400, body: { error: 'Invalid ISBN' } }
+    identity = { isbn }
+  }
+
+  const discovered = await lookupRecords(identity, options)
+  const items: Record<string, unknown>[] = []
+  const seen = new Set<string>()
+  for (const candidate of discovered.records) {
+    if (candidate.title.trim() === '' || candidate.year === undefined || candidate.authors.length === 0) continue
+    const claim = { ...identity, title: candidate.title, authors: candidate.authors, year: candidate.year }
+    const outcome = await verifier(claim, options)
+    const report = outcome.report
+    if (report.status !== 'verified' || report.passed !== 3 || !report.title.pass || !report.year.pass || !report.firstAuthor.pass) continue
+    if (report.matchedSource === undefined) continue
+    const record = outcome.records.find((entry) =>
+      entry.source === report.matchedSource
+      && titleMatches(candidate.title, entry.title)
+      && yearMatches(candidate.year, entry.year)
+      && firstAuthorMatches(candidate.authors, entry.authors),
+    )
+    if (record === undefined) continue
+    const key = record.doi === '' ? `${record.source}:${record.id}` : `doi:${normalizeDoi(record.doi)}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    items.push(zoteroItem(record))
+    if (items.length >= 20) break
+  }
+  return { status: 200, body: { items } }
+}
+
+function sendJson(outgoing: ServerResponse, status: number, body: unknown): void {
+  outgoing.statusCode = status
+  outgoing.setHeader('content-type', 'application/json; charset=utf-8')
+  outgoing.end(JSON.stringify(body))
+}
+
 async function dispatchRequest(
   incoming: IncomingMessage,
   outgoing: ServerResponse,
   handler: McpHttpHandler,
   allowedHostnames: string[],
+  lookupOptions: LookupOptions,
+  verifier: typeof verifyCandidate,
 ): Promise<void> {
   const method = (incoming.method ?? 'GET').toUpperCase()
   const hostHeader = incoming.headers.host
@@ -183,6 +287,18 @@ async function dispatchRequest(
     return
   }
 
+  if (requestUrl.pathname === ZOTERO_SEARCH_PATH) {
+    if (method !== 'GET') {
+      outgoing.setHeader('allow', 'GET')
+      writePlainError(outgoing, 405, 'Method not allowed')
+      incoming.resume()
+      return
+    }
+    const result = await searchZoteroItems(requestUrl.searchParams, lookupOptions, verifier)
+    sendJson(outgoing, result.status, result.body)
+    return
+  }
+
   if (requestUrl.pathname !== MCP_HTTP_PATH) {
     writePlainError(outgoing, 404, 'Not found')
     incoming.resume()
@@ -205,13 +321,22 @@ export async function startMcpHttpServer(options: McpHttpCliOptions): Promise<Ru
     ...localhostAllowedOrigins(),
     host.hostname,
   ])]
-  const settings = await readStoreSettings(options.libraryDir)
+  const registry = await readRegistrySettings(options.libraryDir)
+  const settings = registry.settings
+  const envPrivateMode = /^(1|true|yes)$/iu.test(process.env.REFKEEPER_PRIVATE_MODE ?? '')
+  const lookupOptions: LookupOptions = {
+    registryBaseUrls: settings.registryBaseUrls,
+    mailto: settings.mailto,
+    cache: new LookupCache(),
+    ...options.lookupOptions,
+    privateMode: settings.privateMode || envPrivateMode,
+  }
   const handler = createMcpHandler(
     () => createRefkeeperMcpServer({ libraryDir: options.libraryDir, defaultCitekeyStrategy: settings.citekeyStrategy }),
     { legacy: 'stateless' },
   )
   const server = createServer((incoming, outgoing) => {
-    void dispatchRequest(incoming, outgoing, handler, allowedHostnames).catch(() => {
+    void dispatchRequest(incoming, outgoing, handler, allowedHostnames, lookupOptions, options.verifier ?? verifyCandidate).catch(() => {
       if (!outgoing.headersSent) writePlainError(outgoing, 500, 'Internal server error')
       else outgoing.destroy()
     })
