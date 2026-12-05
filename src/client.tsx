@@ -54,9 +54,10 @@ interface PanelState {
   readonly open: boolean
   readonly scope: Scope
   readonly turns: number
-  /** BibTeX and RIS may be combined; CSL-JSON is a standalone format. */
+  /** BibTeX and RIS may be combined; BBT BibTeX is an independent format. */
   readonly bibtex: boolean
   readonly ris: boolean
+  readonly bbtBibtex: boolean
   readonly cslJson: boolean
 }
 
@@ -66,6 +67,7 @@ const INITIAL: PanelState = {
   turns: 3,
   bibtex: true,
   ris: true,
+  bbtBibtex: false,
   cslJson: false,
 }
 
@@ -321,6 +323,7 @@ const INITIAL_REGISTRY_SETTINGS: RegistrySettings = {
   registryBaseUrls: DEFAULT_REGISTRY_BASE_URLS,
   mailto: '',
   privateMode: false,
+  citekeyStrategy: 'legacy',
 }
 
 const REGISTRY_LABELS: Readonly<Record<RegistryId, (text: Strings) => string>> = {
@@ -1005,10 +1008,14 @@ function captureLine(current: PanelState, save = true): string {
 /** Export keeps the last capture as its default scope; ticks narrow it to `--ids`. */
 function formatFlag(current: PanelState): string {
   if (current.cslJson) return '--format=csl-json'
-  if (current.bibtex && current.ris) return '--format=both'
-  if (current.bibtex) return '--format=bibtex'
-  if (current.ris) return '--format=ris'
-  return ''
+  const formats: string[] = []
+  if (current.bibtex && current.ris) formats.push('--format=both')
+  else {
+    if (current.bibtex) formats.push('--format=bibtex')
+    if (current.ris) formats.push('--format=ris')
+  }
+  if (current.bbtBibtex) formats.push('--format=bbt-bibtex')
+  return formats.join(' ')
 }
 
 function exportLine(current: PanelState, extra = ''): string {
@@ -1211,7 +1218,7 @@ function CapturePanel(props: PanelProps): React.ReactElement | null {
     setNotice(dispatch(props.inputActions, line) ? '' : text.unavailable)
   }
 
-  const formatOption = (key: 'bibtex' | 'ris' | 'cslJson', label: string): React.ReactElement =>
+  const formatOption = (key: 'bibtex' | 'ris' | 'bbtBibtex' | 'cslJson', label: string): React.ReactElement =>
     React.createElement(
       'label',
       { key, style: { ...ROW_STYLE, gap: '4px', cursor: 'pointer' } },
@@ -1221,7 +1228,7 @@ function CapturePanel(props: PanelProps): React.ReactElement | null {
         onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
           const checked = event.target.checked
           if (key === 'cslJson') {
-            setState(checked ? { cslJson: true, bibtex: false, ris: false } : { cslJson: false })
+            setState(checked ? { cslJson: true, bibtex: false, ris: false, bbtBibtex: false } : { cslJson: false })
             return
           }
           setState(checked ? { [key]: true, cslJson: false } as Partial<PanelState> : { [key]: false } as Partial<PanelState>)
@@ -1232,7 +1239,7 @@ function CapturePanel(props: PanelProps): React.ReactElement | null {
 
   // No format means no file, so the export buttons are disabled rather than
   // silently exporting both.
-  const canExport = current.bibtex || current.ris || current.cslJson
+  const canExport = current.bibtex || current.ris || current.bbtBibtex || current.cslJson
   const exportStyle = (): React.CSSProperties => ({
     ...BASE_BUTTON,
     opacity: canExport ? 1 : 0.5,
@@ -1503,6 +1510,7 @@ function CapturePanel(props: PanelProps): React.ReactElement | null {
             formatOption('bibtex', text.formatBibtex),
             formatOption('ris', text.formatRis),
             formatOption('cslJson', text.formatCslJson),
+            formatOption('bbtBibtex', 'BBT BibTeX'),
           ),
           React.createElement(
             'div',

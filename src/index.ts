@@ -706,8 +706,8 @@ export const refExportTool = defineTool({
   parameters: {
     format: {
       type: 'string',
-      enum: ['bibtex', 'ris', 'both'],
-      description: 'Defaults to both.',
+      enum: ['bibtex', 'bbt-bibtex', 'ris', 'both'],
+      description: 'Defaults to both. Use bbt-bibtex for Better BibTeX citekeys.',
     },
     out: {
       type: 'string',

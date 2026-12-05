@@ -2,6 +2,7 @@
 import { realpathSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { StdioServerTransport } from '@modelcontextprotocol/server/stdio'
+import { readStoreSettings } from './host/store-command.ts'
 import { createRefkeeperMcpServer, resolveLibraryDirectory } from './mcp/server.ts'
 
 export { createRefkeeperMcpServer, resolveLibraryDirectory } from './mcp/server.ts'
@@ -19,6 +20,7 @@ const isDirectExecution = (): boolean => {
 
 if (isDirectExecution()) {
   const libraryDir = resolveLibraryDirectory(process.argv.slice(2))
-  const server = createRefkeeperMcpServer({ libraryDir })
+  const settings = await readStoreSettings(libraryDir)
+  const server = createRefkeeperMcpServer({ libraryDir, defaultCitekeyStrategy: settings.citekeyStrategy })
   await server.connect(new StdioServerTransport())
 }

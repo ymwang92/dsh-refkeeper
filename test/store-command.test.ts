@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -8,7 +8,8 @@ import { coerceReference, loadQuarantine, loadStore, saveReference, storePaths }
 import { SCHEMA_VERSION } from '../src/store/types.ts'
 import type { StoredReference } from '../src/store/types.ts'
 import type { HostFsLike } from '../src/host/store-command.ts'
-import { isStoreSubcommand, parseStoreCommand, runStoreCommand, saveFromPayload, STORE_SUBCOMMANDS } from '../src/host/store-command.ts'
+import { isStoreSubcommand, parseStoreCommand, readStoreSettings, runStoreCommand, saveFromPayload, STORE_SUBCOMMANDS } from '../src/host/store-command.ts'
+import { renderExport } from '../src/export/index.ts'
 import type { SourceRecord } from '../src/verify/types.ts'
 import { decodeDir } from '../src/core/panel.ts'
 
@@ -90,6 +91,10 @@ function fencingFs(writes: Write[], inside: boolean): HostFsLike {
 }
 
 describe('registry settings', () => {
+  it('defaults the citekey strategy to legacy when no setting is stored', async () => {
+    expect((await readStoreSettings(workspace)).citekeyStrategy).toBe('legacy')
+  })
+
   it('persists endpoint overrides and private mode while preserving the export directory', async () => {
     const { encodeFlag } = await import('../src/ui/payload.ts')
     const { decodeRegistrySettings } = await import('../src/core/panel.ts')
@@ -103,21 +108,26 @@ describe('registry settings', () => {
       },
       mailto: 'refs@example.org',
       privateMode: true,
+      citekeyStrategy: 'better-bibtex',
     })
     const result = await runStoreCommand(`settings ${payload}`, { workspace, now: () => NOW })
     expect(result.kind).toBe('success')
     expect(result.text).toContain('private mode: enabled')
+    expect(result.text).toContain('citekey strategy: better-bibtex')
     expect(result.text).toContain('invalid-registry-base-url:datacite')
 
     const decoded = decodeRegistrySettings(result.text)
     expect(decoded?.settings.privateMode).toBe(true)
+    expect(decoded?.settings.citekeyStrategy).toBe('better-bibtex')
     expect(decoded?.settings.mailto).toBe('refs@example.org')
     expect(decoded?.settings.registryBaseUrls.crossref).toBe('https://crossref.proxy.example/api')
     expect(decoded?.settings.registryBaseUrls.datacite).toBe('https://api.datacite.org')
     const onDisk = JSON.parse(await readFile(join(workspace, 'refs', 'settings.json'), 'utf8')) as Record<string, unknown>
     expect(onDisk.defaultExportDir).toBe(exportDir)
     expect(onDisk.privateMode).toBe(true)
+    expect(onDisk.citekeyStrategy).toBe('better-bibtex')
     expect(onDisk.mailto).toBe('refs@example.org')
+    expect((await readStoreSettings(workspace)).citekeyStrategy).toBe('better-bibtex')
   })
 
   it('skips registry verification for private captures and labels them not verified', async () => {
@@ -145,10 +155,62 @@ describe('registry settings', () => {
 })
 
 describe('CSL-JSON export format', () => {
-  it('accepts CSL-JSON without changing the legacy both default', () => {
-    expect(parseStoreCommand('export')).toMatchObject({ sub: 'export', format: 'both' })
-    expect(parseStoreCommand('export --format=both')).toMatchObject({ sub: 'export', format: 'both' })
-    expect(parseStoreCommand('export --format=csl-json')).toMatchObject({ sub: 'export', format: 'csl-json' })
+  it('accepts CSL-JSON and Better BibTeX without changing the legacy both default', () => {
+    expect(parseStoreCommand('export')).toMatchObject({ sub: 'export', format: 'both', formats: [] })
+    expect(parseStoreCommand('export --format=both')).toMatchObject({ sub: 'export', format: 'both', formats: [] })
+    expect(parseStoreCommand('export --format=csl-json')).toMatchObject({ sub: 'export', format: 'csl-json', formats: ['csl-json'] })
+    expect(parseStoreCommand('export --format=bbt-bibtex')).toMatchObject({ format: 'bbt-bibtex', formats: ['bbt-bibtex'] })
+    expect(parseStoreCommand('export --format=bibtex --format=bbt-bibtex')).toMatchObject({
+      format: 'bibtex',
+      formats: ['bibtex', 'bbt-bibtex'],
+    })
+    expect(parseStoreCommand('export --format=bibtex --format=bibtex')).toMatchObject({
+      format: 'bibtex',
+      formats: ['bibtex'],
+    })
+    expect(parseStoreCommand('export --format=both --format=bibtex')).toMatchObject({
+      error: '--format=both cannot be combined with other --format values',
+    })
+    expect(parseStoreCommand('export --format=bibtex --format=bbt-bibtex --out=custom.bib')).toMatchObject({
+      error: '--out cannot be combined with multiple --format values',
+    })
+    expect(parseStoreCommand('export --format=both --out=custom.bib')).toMatchObject({
+      error: '--out needs a single --format; both formats write two files',
+    })
+  })
+
+  it('writes requested BibTeX formats separately with the legacy default strategy', async () => {
+    const result = await runStoreCommand('export --format=bibtex --format=bbt-bibtex --all', {
+      workspace,
+      now: () => NOW,
+    })
+    expect(result.kind).toBe('success')
+    const outputDir = join(workspace, 'refs', 'exports')
+    const files = (await readdir(outputDir)).filter((file) => file.endsWith('.bib'))
+    expect(files).toHaveLength(2)
+    const outputs = await Promise.all(files.map((file) => readFile(join(outputDir, file), 'utf8')))
+    const refs = (await loadStore(workspace)).state.references
+    const expected = [
+      renderExport('bibtex', refs, 'legacy'),
+      renderExport('bbt-bibtex', refs, 'better-bibtex'),
+    ].sort()
+    expect(outputs.sort()).toEqual(expected)
+  })
+
+  it('uses the persisted Better BibTeX strategy for a BibTeX export', async () => {
+    const { encodeFlag } = await import('../src/ui/payload.ts')
+    const settingsPayload = encodeFlag('payload', { citekeyStrategy: 'better-bibtex' })
+    const settingsResult = await runStoreCommand(`settings ${settingsPayload}`, { workspace, now: () => NOW })
+    expect(settingsResult.kind).toBe('success')
+
+    const result = await runStoreCommand('export --format=bibtex --all', { workspace, now: () => NOW })
+    expect(result.kind).toBe('success')
+    const outputDir = join(workspace, 'refs', 'exports')
+    const files = (await readdir(outputDir)).filter((file) => file.endsWith('.bib'))
+    expect(files).toHaveLength(1)
+    const content = await readFile(join(outputDir, files[0] ?? ''), 'utf8')
+    const refs = (await loadStore(workspace)).state.references
+    expect(content).toBe(renderExport('bibtex', refs, 'better-bibtex'))
   })
 
   it('writes one CSL-JSON file with a JSON extension', async () => {

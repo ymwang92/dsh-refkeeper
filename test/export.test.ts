@@ -44,6 +44,36 @@ describe('bibtex export', () => {
     expect(makeCiteKey(ref(), taken)).toBe('kucsko2013nanometrescalea')
   })
 
+  it('builds Better BibTeX keys from the first three retained title tokens', () => {
+    expect(
+      makeCiteKey(
+        ref({ title: 'A Study of Things', authors: [{ family: 'Smith', given: 'John' }], year: 2024 }),
+        new Set<string>(),
+        'better-bibtex',
+      ),
+    ).toBe('smithStuThi2024')
+    expect(
+      makeCiteKey(
+        ref({ title: 'Error-correction coding for digital communications', authors: [{ family: 'Clark', given: 'George C.' }], year: 1981 }),
+        new Set<string>(),
+        'better-bibtex',
+      ),
+    ).toBe('clarkErrcoddig1981')
+  })
+
+  it('keeps Better BibTeX keys non-empty for Chinese titles and suffixes collisions', () => {
+    const nonAscii = ref({ title: '中文标题', authors: [{ family: '张' }], year: 2024 })
+    const taken = new Set<string>()
+    expect(makeCiteKey(nonAscii, taken, 'better-bibtex')).toBe('anon2024')
+    taken.add('anon2024')
+    expect(makeCiteKey(nonAscii, taken, 'better-bibtex')).toBe('anon2024a')
+  })
+
+  it('keeps legacy BibTeX bytes identical when the strategy is omitted or explicit', () => {
+    const refs = [ref(), ref()]
+    expect(renderExport('bibtex', refs)).toBe(renderExport('bibtex', refs, 'legacy'))
+  })
+
   it('keeps a non-ascii title while still producing an ascii key', () => {
     const entry = renderBibtexEntry(
       ref({

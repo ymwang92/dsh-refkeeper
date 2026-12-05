@@ -1,5 +1,8 @@
 import { spawn } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { describe, expect, it } from 'vitest'
 import { LATEST_PROTOCOL_VERSION } from '@modelcontextprotocol/server'
@@ -56,9 +59,12 @@ describe('stdio MCP server', () => {
     expect(entry.createRefkeeperMcpServer).toBeTypeOf('function')
   })
 
-  it('initializes, lists tools, and extracts a candidate over JSON-RPC', async () => {
-    const child = spawn(process.execPath, [mcpEntry], {
-      cwd: process.env.TMPDIR ?? '/tmp',
+  it('initializes over JSON-RPC and uses configured Better BibTeX export strategy', async () => {
+    const libraryDir = await mkdtemp(join(tmpdir(), 'refkeeper-mcp-'))
+    await mkdir(join(libraryDir, 'refs'), { recursive: true })
+    await writeFile(join(libraryDir, 'refs', 'settings.json'), JSON.stringify({ citekeyStrategy: 'better-bibtex' }))
+    const child = spawn(process.execPath, [mcpEntry, '--library', libraryDir], {
+      cwd: libraryDir,
       env: { ...process.env, REFKEEPER_PRIVATE_MODE: '1' },
       stdio: ['pipe', 'pipe', 'pipe'],
     })
@@ -140,9 +146,36 @@ describe('stdio MCP server', () => {
       const exportText = (exported.result as { readonly content?: readonly { readonly text?: string }[] }).content?.[0]?.text
       expect(exportText).toContain('@article')
       expect(exportText).toContain('MCP Export Smoke')
+      expect(exportText).toContain('exampleMCPExpSmond')
+      expect(exportText).not.toContain('examplendmcp')
+      expect(existsSync(join(libraryDir, 'refs', 'refs.json'))).toBe(false)
+
+      const legacyExport = await request(6, 'tools/call', {
+        name: 'ref_export',
+        arguments: {
+          format: 'bibtex',
+          citekeyStrategy: 'legacy',
+          references: [{
+            id: 'mcp-export-smoke',
+            type: 'journalArticle',
+            title: 'MCP Export Smoke',
+            authors: [{ family: 'Example', given: 'A.', sequence: 1 }],
+            identifiers: {},
+            provenance: { capturedAt: now },
+            verification: { status: 'manual' },
+            addedAt: now,
+            updatedAt: now,
+          }],
+        },
+      })
+      const legacyText = (legacyExport.result as { readonly content?: readonly { readonly text?: string }[] }).content?.[0]?.text
+      expect(legacyText).toContain('examplendmcp')
+      expect(legacyText).not.toContain('exampleMCPExpSmond')
+      expect(existsSync(join(libraryDir, 'refs', 'refs.json'))).toBe(false)
     } finally {
       child.kill('SIGTERM')
       lines.close()
+      await rm(libraryDir, { recursive: true, force: true })
     }
   }, 30_000)
 })

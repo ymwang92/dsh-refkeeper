@@ -1,4 +1,5 @@
 import { a as VerifyOutcome, c as ReasonCode, d as SourceRecord, f as VerificationReport, h as RegistryId, i as VerificationClaim, l as SOURCE_IDS, m as RegistryBaseUrls, n as LookupOptions, o as verifyCandidate, p as VerificationStatus, r as LookupResult, s as ConditionCheck, u as SourceId } from "./lookup-kamDa9zc.js";
+import { a as RefAuthor, c as StoredReference, i as REF_TYPES, n as makeCiteKey, o as RefType, r as QuarantineState, s as StoreState, t as CitekeyStrategy } from "./citekey-BeFoBHFR.js";
 /** Optional contact and endpoint overrides for public registry URL construction. */
 export interface ContactOptions {
   readonly mailto?: string | undefined;
@@ -371,109 +372,15 @@ export declare function judgeCandidate(input: {
    */
   readonly answered?: readonly SourceId[] | undefined;
 }): VerificationReport;
-/** Persistent shapes for `refs/refs.json` and `refs/quarantine.json`.
- *
- * The wire format is versioned: `schemaVersion` is bumped whenever a field's
- * meaning changes. Readers migrate older payloads forward; writers always
- * emit the current version.
- */
-declare const SCHEMA_VERSION: 1;
-type RefType = 'journalArticle' | 'conferencePaper' | 'preprint' | 'report' | 'thesis' | 'book' | 'webpage';
-export declare const REF_TYPES: readonly RefType[];
-interface RefAuthor {
-  readonly family?: string;
-  readonly given?: string;
-  /** Organizations and CJK names that do not split into family/given. */
-  readonly literal?: string;
-  readonly sequence?: number;
-}
-interface RefIdentifiers {
-  readonly doi?: string;
-  readonly arxiv?: string;
-  readonly pmid?: string;
-  readonly pmcid?: string;
-  readonly isbn?: string;
-  readonly lccn?: string;
-  readonly oclc?: string;
-  readonly openlibraryId?: string;
-  readonly reportNumber?: string;
-}
-interface RefProvenance {
-  readonly sessionId?: string;
-  readonly seqStart?: number;
-  readonly seqEnd?: number;
-  readonly scope?: string;
-  readonly trigger?: 'button' | 'command' | 'tool';
-  readonly capturedAt: string;
-}
-type StoredVerificationStatus = 'verified' | 'warning' | 'unverified' | 'quarantined' | 'manual';
-interface RefVerification {
-  readonly status: StoredVerificationStatus;
-  readonly checkedAt?: string;
-  readonly passed?: number;
-  readonly checks?: {
-    readonly title?: number;
-    readonly yearDelta?: number;
-    readonly firstAuthor?: boolean;
-  };
-  readonly sources?: readonly string[];
-  readonly reasons?: readonly string[];
-  readonly note?: string;
-}
-interface RefAnnotation {
-  readonly summary?: string;
-  readonly relevance?: string;
-  readonly evidence?: string;
-  readonly caveats?: string;
-  readonly source?: 'model' | 'user' | 'hybrid';
-  readonly status?: 'complete' | 'pending';
-  readonly updatedAt?: string;
-}
-interface StoredReference {
-  readonly id: string;
-  readonly type: RefType;
-  readonly language?: string;
-  readonly title: string;
-  readonly containerTitle?: string;
-  readonly authors: readonly RefAuthor[];
-  readonly year?: number;
-  readonly volume?: string;
-  readonly issue?: string;
-  readonly pages?: string;
-  readonly publisher?: string;
-  readonly publisherPlace?: string;
-  readonly identifiers: RefIdentifiers;
-  readonly url?: string;
-  readonly accessed?: string;
-  readonly provenance: RefProvenance;
-  readonly verification: RefVerification;
-  readonly annotation?: RefAnnotation;
-  readonly tags?: readonly string[];
-  readonly bibtexKey?: string;
-  readonly addedAt: string;
-  readonly updatedAt: string;
-}
-interface StoreState {
-  readonly schemaVersion: typeof SCHEMA_VERSION;
-  readonly updatedAt: string;
-  readonly references: readonly StoredReference[];
-}
-interface QuarantineState {
-  readonly schemaVersion: typeof SCHEMA_VERSION;
-  readonly updatedAt: string;
-  readonly entries: readonly StoredReference[];
-}
 export declare function escapeBibtex(value: string): string;
-/** `familyYYYYfirstword`, ASCII-only, de-duplicated with a/b/c suffixes. */
-export declare function makeCiteKey(ref: StoredReference, taken: Set<string>): string;
 /** Entries are ordered by author-year-title so repeated exports are byte-stable. */
-export declare function renderBibtex(refs: readonly StoredReference[]): string;
+export declare function renderBibtex(refs: readonly StoredReference[], strategy?: CitekeyStrategy): string;
 export declare function renderRisEntry(ref: StoredReference): string;
 /** Same ordering rule as BibTeX: author, year, title. */
 export declare function renderRis(refs: readonly StoredReference[]): string;
 /** Render a deterministic CSL-JSON array, preserving input order and Unicode text. */
 export declare function renderCslJson(refs: readonly StoredReference[]): string;
-export type ExportFormat = 'bibtex' | 'ris' | 'csl-json';
+export type ExportFormat = 'bibtex' | 'bbt-bibtex' | 'ris' | 'csl-json';
 export declare const EXPORT_EXTENSIONS: Record<ExportFormat, string>;
-export declare function renderExport(format: ExportFormat, refs: readonly StoredReference[]): string;
-export { ConditionCheck, type LookupOptions, type LookupResult, type QuarantineState, ReasonCode, type RefAuthor, type RefType, SOURCE_IDS, SourceId, SourceRecord, type StoreState, type StoredReference, type VerificationClaim, VerificationReport, VerificationStatus, type VerifyOutcome, verifyCandidate };
+export declare function renderExport(format: ExportFormat, refs: readonly StoredReference[], citekeyStrategy?: CitekeyStrategy): string;
+export { ConditionCheck, type LookupOptions, type LookupResult, type QuarantineState, REF_TYPES, ReasonCode, type RefAuthor, type RefType, SOURCE_IDS, SourceId, SourceRecord, type StoreState, type StoredReference, type VerificationClaim, VerificationReport, VerificationStatus, type VerifyOutcome, makeCiteKey, verifyCandidate };

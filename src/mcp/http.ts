@@ -10,6 +10,7 @@ import {
   originValidationResponse,
   type McpHttpHandler,
 } from '@modelcontextprotocol/server'
+import { readStoreSettings } from '../host/store-command.js'
 import { createRefkeeperMcpServer, resolveLibraryDirectory } from './server.js'
 
 export const MCP_HTTP_PATH = '/mcp'
@@ -204,8 +205,9 @@ export async function startMcpHttpServer(options: McpHttpCliOptions): Promise<Ru
     ...localhostAllowedOrigins(),
     host.hostname,
   ])]
+  const settings = await readStoreSettings(options.libraryDir)
   const handler = createMcpHandler(
-    () => createRefkeeperMcpServer({ libraryDir: options.libraryDir }),
+    () => createRefkeeperMcpServer({ libraryDir: options.libraryDir, defaultCitekeyStrategy: settings.citekeyStrategy }),
     { legacy: 'stateless' },
   )
   const server = createServer((incoming, outgoing) => {

@@ -7,6 +7,7 @@ import { dedupeAuthorNames } from '../core/authors.ts'
 import { saveFromPayload } from '../host/store-command.ts'
 import { extractCandidates } from '../core/candidates.ts'
 import { renderExport } from '../export/index.ts'
+import type { CitekeyStrategy } from '../export/citekey.ts'
 import { loadQuarantine, loadStore } from '../store/io.ts'
 import type { StoredReference } from '../store/types.ts'
 import { verifyCandidate } from '../verify/lookup.ts'
@@ -196,6 +197,8 @@ export interface RefkeeperMcpOptions {
   readonly lookupOptions?: Omit<LookupOptions, 'privateMode'>
   /** Injectable verifier for deterministic tests; defaults to verifyCandidate. */
   readonly verifier?: typeof verifyCandidate
+  /** Configured citekey strategy used when ref_export omits citekeyStrategy. */
+  readonly defaultCitekeyStrategy?: CitekeyStrategy
 }
 
 function textResult(value: unknown) {
@@ -240,13 +243,14 @@ export function createRefkeeperMcpServer(options: RefkeeperMcpOptions = {}): Mcp
   server.registerTool('ref_export', {
     description: 'Render caller-supplied StoredReference records as BibTeX, RIS, or CSL-JSON. Stateless: does not read or write workspace refs/ files.',
     inputSchema: z.object({
-      format: z.enum(['bibtex', 'ris', 'csl-json']),
+      format: z.enum(['bibtex', 'bbt-bibtex', 'ris', 'csl-json']),
       references: z.array(storedReferenceSchema).max(500),
+      citekeyStrategy: z.enum(['legacy', 'better-bibtex']).optional(),
     }).strict(),
-  }, async ({ format, references }) => textResult({
+  }, async ({ format, references, citekeyStrategy }) => textResult({
     format,
     count: references.length,
-    output: renderExport(format, references),
+    output: renderExport(format, references, citekeyStrategy ?? options.defaultCitekeyStrategy ?? 'legacy'),
   }))
 
   server.registerTool('ref_library_list', {

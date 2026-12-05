@@ -9,6 +9,8 @@ export const REGISTRY_IDS = [
 
 export type RegistryId = (typeof REGISTRY_IDS)[number]
 
+export type CitekeyStrategy = 'legacy' | 'better-bibtex'
+
 export type RegistryBaseUrls = Readonly<Record<RegistryId, string>>
 
 export const DEFAULT_REGISTRY_BASE_URLS: RegistryBaseUrls = {
@@ -24,12 +26,14 @@ export interface RegistrySettings {
   readonly registryBaseUrls: RegistryBaseUrls
   readonly mailto: string
   readonly privateMode: boolean
+  readonly citekeyStrategy: CitekeyStrategy
 }
 
 export interface RegistrySettingsInput {
   readonly registryBaseUrls?: Readonly<Partial<Record<RegistryId, unknown>>>
   readonly mailto?: unknown
   readonly privateMode?: unknown
+  readonly citekeyStrategy?: unknown
 }
 
 export interface NormalizedRegistrySettings {
@@ -79,9 +83,12 @@ export function normalizeRegistrySettings(input: unknown): NormalizedRegistrySet
 
   const mailto = typeof candidate.mailto === 'string' ? candidate.mailto.trim() : ''
   const privateMode = candidate.privateMode === true
+  const citekeyStrategy: CitekeyStrategy = candidate.citekeyStrategy === 'better-bibtex'
+    ? 'better-bibtex'
+    : 'legacy'
 
   return {
-    settings: { registryBaseUrls, mailto, privateMode },
+    settings: { registryBaseUrls, mailto, privateMode, citekeyStrategy },
     warnings,
     customRegistryIds,
   }
@@ -92,5 +99,6 @@ export function registrySettingsToInput(settings: RegistrySettings): RegistrySet
     registryBaseUrls: settings.registryBaseUrls,
     mailto: settings.mailto,
     privateMode: settings.privateMode,
+    citekeyStrategy: settings.citekeyStrategy,
   }
 }

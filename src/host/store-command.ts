@@ -6,7 +6,7 @@ import { join, resolve, sep } from 'node:path'
 import { dedupeAuthorNames } from '../core/authors.ts'
 import { encodeDir, encodeRegistrySettings } from '../core/panel.ts'
 import { REGISTRY_IDS, normalizeRegistrySettings } from '../core/registry-settings.ts'
-import type { NormalizedRegistrySettings, RegistryId, RegistrySettings } from '../core/registry-settings.ts'
+import type { CitekeyStrategy, NormalizedRegistrySettings, RegistryId, RegistrySettings } from '../core/registry-settings.ts'
 import { stripMarkup } from '../core/text.ts'
 import { EXPORT_EXTENSIONS, renderExport } from '../export/index.ts'
 import type { ExportFormat } from '../export/index.ts'
@@ -73,6 +73,8 @@ export interface ParsedStoreCommand {
   readonly payload: string
   readonly json: string
   readonly format: ExportFormat | 'both'
+  /** All explicit export formats; empty means use the legacy `format` field. */
+  readonly formats: readonly ExportFormat[]
   readonly out: string
   readonly limit: number
   readonly quarantine: boolean
@@ -170,6 +172,7 @@ export function parseStoreCommand(raw: string): ParsedStoreCommand | { readonly 
     payload: '',
     json: '',
     format: 'both',
+    formats: [],
     out: '',
     limit: 10,
     quarantine: false,
@@ -187,6 +190,7 @@ export function parseStoreCommand(raw: string): ParsedStoreCommand | { readonly 
   }
   const out: { -readonly [K in keyof ParsedStoreCommand]: ParsedStoreCommand[K] } = { ...parsed }
   const targets: string[] = []
+  let hasExplicitFormat = false
 
   for (const token of tokens) {
     if (token === '--quarantine') {
@@ -241,9 +245,22 @@ export function parseStoreCommand(raw: string): ParsedStoreCommand | { readonly 
       out.json = json[1] ?? ''
       continue
     }
-    const format = /^--format=(bibtex|ris|csl-json|both)$/u.exec(token)
+    const format = /^--format=(bibtex|ris|csl-json|bbt-bibtex|both)$/u.exec(token)
     if (format) {
-      out.format = format[1] as ExportFormat | 'both'
+      const requestedFormat = format[1] as ExportFormat | 'both'
+      if (requestedFormat === 'both') {
+        if (hasExplicitFormat) return { error: '--format=both cannot be combined with other --format values' }
+        out.format = 'both'
+        out.formats = []
+      } else {
+        if (hasExplicitFormat && out.format === 'both') {
+          return { error: '--format=both cannot be combined with other --format values' }
+        }
+        const formats = [...new Set([...out.formats, requestedFormat])]
+        out.formats = formats
+        out.format = formats[0] ?? requestedFormat
+      }
+      hasExplicitFormat = true
       continue
     }
     const outPath = /^--out=(.+)$/u.exec(token)
@@ -292,6 +309,9 @@ export function parseStoreCommand(raw: string): ParsedStoreCommand | { readonly 
 
   if (sub === 'save' && out.payload === '' && out.json === '') {
     return { error: 'save needs a JSON payload (--payload=<base64url> or --json=<json>)' }
+  }
+  if (sub === 'export' && out.out !== '' && out.formats.length > 1) {
+    return { error: '--out cannot be combined with multiple --format values' }
   }
   if (sub === 'export' && out.format === 'both' && out.out !== '') {
     return { error: '--out needs a single --format; both formats write two files' }
@@ -694,6 +714,7 @@ export interface StoreSettings {
   readonly registryBaseUrls?: RegistrySettings['registryBaseUrls']
   readonly mailto?: string
   readonly privateMode?: boolean
+  readonly citekeyStrategy?: CitekeyStrategy
 }
 
 interface StoreSettingsState {
@@ -742,6 +763,9 @@ async function readSettingsState(workspace: string): Promise<StoreSettingsState>
       ...(Object.prototype.hasOwnProperty.call(record, 'privateMode')
         ? { privateMode: normalized.settings.privateMode }
         : {}),
+      ...(Object.prototype.hasOwnProperty.call(record, 'citekeyStrategy')
+        ? { citekeyStrategy: normalized.settings.citekeyStrategy }
+        : {}),
     },
     registry: normalized,
   }
@@ -749,6 +773,12 @@ async function readSettingsState(workspace: string): Promise<StoreSettingsState>
 
 async function readSettings(workspace: string): Promise<StoreSettings> {
   return (await readSettingsState(workspace)).settings
+}
+
+/** Load persisted settings for an MCP/export entrypoint without loading references. */
+export async function readStoreSettings(libraryDir: string): Promise<StoreSettings> {
+  const state = await readSettingsState(libraryDir)
+  return { ...state.settings, citekeyStrategy: state.registry.settings.citekeyStrategy }
 }
 
 export async function readRegistrySettings(workspace: string): Promise<NormalizedRegistrySettings> {
@@ -761,6 +791,7 @@ function registrySettingsText(snapshot: NormalizedRegistrySettings): string[] {
       ? 'private mode: enabled; registry requests are disabled, and captures are manual/not verified.'
       : 'private mode: disabled; verification may contact the configured registries.',
     `mailto: ${snapshot.settings.mailto || '(not set)'}`,
+    `citekey strategy: ${snapshot.settings.citekeyStrategy}`,
     ...REGISTRY_IDS.map((id: RegistryId) =>
       `${id}: ${snapshot.settings.registryBaseUrls[id]} (${snapshot.customRegistryIds.includes(id) ? 'custom' : 'default'})`,
     ),
@@ -796,6 +827,7 @@ async function runRegistrySettingsCommand(payload: string, workspace: string): P
     registryBaseUrls: { ...current.registry.settings.registryBaseUrls, ...inputBases },
     mailto: inputHas('mailto') ? input.mailto : current.registry.settings.mailto,
     privateMode: inputHas('privateMode') ? input.privateMode : current.registry.settings.privateMode,
+    citekeyStrategy: inputHas('citekeyStrategy') ? input.citekeyStrategy : current.registry.settings.citekeyStrategy,
   })
   const snapshot: NormalizedRegistrySettings = {
     ...normalized,
@@ -824,6 +856,7 @@ function withoutDefaultExportDir(settings: StoreSettings): StoreSettings {
     ...(settings.registryBaseUrls === undefined ? {} : { registryBaseUrls: settings.registryBaseUrls }),
     ...(settings.mailto === undefined ? {} : { mailto: settings.mailto }),
     ...(settings.privateMode === undefined ? {} : { privateMode: settings.privateMode }),
+    ...(settings.citekeyStrategy === undefined ? {} : { citekeyStrategy: settings.citekeyStrategy }),
   }
 }
 
@@ -883,12 +916,29 @@ async function resolveExportScope(
 
 export interface ExportOptions {
   readonly format: ExportFormat | 'both'
+  readonly formats?: readonly ExportFormat[]
+  readonly citekeyStrategy?: CitekeyStrategy
   readonly out?: string
   readonly includeQuarantine?: boolean
   /** Exactly these references (panel tick-boxes); overrides the batch scope. */
   readonly ids?: readonly string[]
   /** Export the whole library instead of the last capture batch. */
   readonly all?: boolean
+}
+
+function formatsForExport(options: Pick<ExportOptions, 'format' | 'formats'>): ExportFormat[] {
+  return options.formats !== undefined && options.formats.length > 0
+    ? [...options.formats]
+    : options.format === 'both'
+      ? ['bibtex', 'ris']
+      : [options.format]
+}
+
+async function citekeyStrategyForExport(
+  options: Pick<ExportOptions, 'citekeyStrategy'>,
+  deps: StoreCommandDeps,
+): Promise<CitekeyStrategy> {
+  return options.citekeyStrategy ?? (await readStoreSettings(deps.workspace)).citekeyStrategy ?? 'legacy'
 }
 
 /**
@@ -924,14 +974,17 @@ export async function exportLibrary(
     includeQuarantine: options.includeQuarantine ?? false,
   }
   const now = deps.now?.() ?? new Date().toISOString()
+  const settings = await readStoreSettings(deps.workspace)
+  const citekeyStrategy = options.citekeyStrategy ?? settings.citekeyStrategy ?? 'legacy'
   if (parsed.out === '' && deps.fs !== undefined) {
-    const settings = await readSettings(deps.workspace)
     if (settings.defaultExportDir !== undefined) {
       // The folder chosen in the panel wins over refs/exports/, so both export
       // buttons always land where the user last pointed them.
       return await exportToChosenDirectory(
         {
           format: options.format,
+          formats: options.formats,
+          citekeyStrategy,
           includeQuarantine: parsed.includeQuarantine,
           all: options.all ?? false,
           ids: options.ids ?? [],
@@ -971,8 +1024,7 @@ export async function exportLibrary(
     }
   }
 
-  const formats: ExportFormat[] =
-    parsed.format === 'both' ? ['bibtex', 'ris'] : [parsed.format]
+  const formats = formatsForExport({ format: parsed.format, formats: options.formats })
   const written: string[] = []
   const stem = `refs-${stamp(now)}`
   for (const format of formats) {
@@ -983,7 +1035,7 @@ export async function exportLibrary(
             existsSync(insideWorkspace(deps.workspace, candidate)),
           )
     const full = insideWorkspace(deps.workspace, target)
-    const text = renderExport(format, refs)
+    const text = renderExport(format, refs, citekeyStrategy)
     await writeFileAtomic(full, text)
     written.push(`${full} (${String(Buffer.byteLength(text, 'utf8'))} B)`)
   }
@@ -999,7 +1051,7 @@ export async function exportLibrary(
 }
 
 async function exportToChosenDirectory(
-  options: Pick<ExportOptions, 'format' | 'includeQuarantine' | 'all' | 'ids'>,
+  options: Pick<ExportOptions, 'format' | 'formats' | 'citekeyStrategy' | 'includeQuarantine' | 'all' | 'ids'>,
   deps: StoreCommandDeps,
   presetDirectory?: string,
 ): Promise<StoreCommandResult> {
@@ -1014,6 +1066,7 @@ async function exportToChosenDirectory(
 
   const signal = deps.signal ?? new AbortController().signal
   const now = deps.now?.() ?? new Date().toISOString()
+  const citekeyStrategy = await citekeyStrategyForExport(options, deps)
   const scope = await resolveExportScope(
     deps.workspace,
     options.includeQuarantine ?? false,
@@ -1050,7 +1103,7 @@ async function exportToChosenDirectory(
     if (selectedPath === null) return { kind: 'success', text: 'export cancelled; no files were written.' }
   }
 
-  const formats: ExportFormat[] = options.format === 'both' ? ['bibtex', 'ris'] : [options.format]
+  const formats = formatsForExport(options)
   const written: string[] = []
   const failures: string[] = []
   try {
@@ -1080,7 +1133,7 @@ async function exportToChosenDirectory(
     const stem = `refs-${stamp(now)}`
     for (const format of formats) {
       const extension = EXPORT_EXTENSIONS[format]
-      const content = renderExport(format, refs)
+      const content = renderExport(format, refs, citekeyStrategy)
       let written_ = ''
       // Two exports inside the same minute produce the same file name, and the
       // sandbox refuses to replace a file it was not asked to overwrite. Retry
@@ -1965,6 +2018,7 @@ export async function runStoreCommand(
         return await exportToChosenDirectory(
           {
             format: parsed.format,
+            formats: parsed.formats,
             includeQuarantine: parsed.includeQuarantine,
             all: parsed.all,
             ids: parsed.ids,
@@ -1975,6 +2029,7 @@ export async function runStoreCommand(
       return await exportLibrary(
         {
           format: parsed.format,
+          formats: parsed.formats,
           out: parsed.out,
           includeQuarantine: parsed.includeQuarantine,
           all: parsed.all,
