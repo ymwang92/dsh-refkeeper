@@ -58,7 +58,7 @@ async function doSearch(item) {
         "creators": [
           {
             "creatorType": "author",
-            "name": "Will Steffen"
+            "name": "Steffen, Will"
           }
         ],
         "date": "2015",

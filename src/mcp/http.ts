@@ -160,7 +160,7 @@ function zoteroItemType(record: SourceRecord): 'journalArticle' | 'book' | 'repo
   return 'journalArticle'
 }
 
-function zoteroItem(record: SourceRecord): Record<string, unknown> {
+export function zoteroItem(record: SourceRecord): Record<string, unknown> {
   return {
     itemType: zoteroItemType(record),
     title: stripMarkup(record.title),
