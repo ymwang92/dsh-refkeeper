@@ -61,6 +61,67 @@ describe('Zotero HTTP search route', () => {
     })
   })
 
+  it('normalizes registry titles and deduplicates authors without changing order', async () => {
+    const body = {
+      message: {
+        ...crossrefBody.message,
+        title: ['Watershed <scp>C</scp>oweeta Laboratory: \u005c& research'],
+        author: [
+          { family: 'Clark', given: 'George C.' },
+          { family: 'Clark', given: 'George C.' },
+          { family: 'Cain', given: 'J. Bibb' },
+        ],
+      },
+    }
+    const fetcher = vi.fn(async () => respond(200, JSON.stringify(body)))
+    const url = await start(fetcher)
+    const response = await fetch(`${url}?doi=10.1000%2Fabc`, { headers: { connection: 'close' } })
+    expect(response.status).toBe(200)
+    const result = await response.json() as { items: Array<Record<string, unknown>> }
+    expect(result.items).toHaveLength(1)
+    expect(result.items[0]?.title).toBe('Watershed Coweeta Laboratory: & research')
+    expect(result.items[0]?.title).not.toContain('<scp>')
+    expect(result.items[0]?.title).not.toMatch(/\\[&_#$%{}]/u)
+    expect(result.items[0]?.creators).toEqual([
+      { creatorType: 'author', name: 'Clark, George C.' },
+      { creatorType: 'author', name: 'Cain, J. Bibb' },
+    ])
+  })
+
+  it('omits publicationTitle when it duplicates publisher after normalization', async () => {
+    const body = {
+      message: {
+        ...crossrefBody.message,
+        publisher: '  NEURIPS  ',
+        'container-title': ['NeurIPS'],
+      },
+    }
+    const fetcher = vi.fn(async () => respond(200, JSON.stringify(body)))
+    const url = await start(fetcher)
+    const response = await fetch(`${url}?doi=10.1000%2Fabc`, { headers: { connection: 'close' } })
+    const result = await response.json() as { items: Array<Record<string, unknown>> }
+    expect(result.items).toHaveLength(1)
+    expect(result.items[0]).not.toHaveProperty('publicationTitle')
+    expect(result.items[0]?.publisher).toBe('NEURIPS')
+  })
+
+  it('keeps publicationTitle when it differs from publisher', async () => {
+    const body = {
+      message: {
+        ...crossrefBody.message,
+        publisher: 'Example Press',
+        'container-title': ['NeurIPS'],
+      },
+    }
+    const fetcher = vi.fn(async () => respond(200, JSON.stringify(body)))
+    const url = await start(fetcher)
+    const response = await fetch(`${url}?doi=10.1000%2Fabc`, { headers: { connection: 'close' } })
+    const result = await response.json() as { items: Array<Record<string, unknown>> }
+    expect(result.items).toHaveLength(1)
+    expect(result.items[0]).toHaveProperty('publicationTitle', 'NeurIPS')
+    expect(result.items[0]).toHaveProperty('publisher', 'Example Press')
+  })
+
   it('returns ISBN matches as Zotero book metadata', async () => {
     const openLibrary = {
       'ISBN:9780306406157': {

@@ -88,6 +88,8 @@ export declare function isValidIsbn10(value: string): boolean;
  * first and "what might be interesting" last.
  */
 export declare function extractIdentifiers(text: string): IdentifierHit[];
+/** Keep the first spelling and citation order while collapsing equivalent author names. */
+export declare function dedupeAuthorNames(authors: readonly string[]): string[];
 /**
  * Pass 2 extraction: reference strings that are already formatted as citations.
  *

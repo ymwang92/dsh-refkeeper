@@ -6,6 +6,7 @@
  * boundaries when adding a new source registry.
  */
 export * from './core/identifiers.ts'
+export { dedupeAuthorNames } from './core/authors.ts'
 export * from './core/citations.ts'
 export * from './core/candidates.ts'
 export * from './core/text.ts'

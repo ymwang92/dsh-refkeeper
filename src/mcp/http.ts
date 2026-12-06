@@ -10,12 +10,14 @@ import {
   originValidationResponse,
   type McpHttpHandler,
 } from '@modelcontextprotocol/server'
+import { dedupeAuthorNames } from '../core/authors.js'
 import { normalizeDoi, normalizeIsbn, isValidIsbn10, isValidIsbn13 } from '../core/identifiers.js'
+import { stripMarkup } from '../core/text.js'
 import { readRegistrySettings } from '../host/store-command.js'
 import { LookupCache, lookupRecords, verifyCandidate, type LookupOptions } from '../verify/lookup.js'
 import { firstAuthorMatches, titleMatches, yearMatches } from '../verify/match.js'
 import type { SourceRecord } from '../verify/types.js'
-import { createRefkeeperMcpServer, resolveLibraryDirectory } from './server.js'
+import { containerTitleForRegistryRecord, createRefkeeperMcpServer, resolveLibraryDirectory } from './server.js'
 
 export const MCP_HTTP_PATH = '/mcp'
 export const MCP_HTTP_DEFAULT_HOST = '127.0.0.1'
@@ -161,12 +163,14 @@ function zoteroItemType(record: SourceRecord): 'journalArticle' | 'book' | 'repo
 function zoteroItem(record: SourceRecord): Record<string, unknown> {
   return {
     itemType: zoteroItemType(record),
-    title: record.title,
-    creators: record.authors.map((author) => ({ creatorType: 'author', name: zoteroCreatorName(author) })),
+    title: stripMarkup(record.title),
+    creators: dedupeAuthorNames(record.authors).map((author) => ({ creatorType: 'author', name: zoteroCreatorName(author) })),
     ...(record.year === undefined ? {} : { date: String(record.year) }),
     ...(record.doi === '' ? {} : { DOI: record.doi }),
     ...(record.url === '' ? {} : { url: record.url }),
-    ...(record.container === '' ? {} : { publicationTitle: record.container }),
+    ...(containerTitleForRegistryRecord(record.container, record.publisher) === undefined
+      ? {}
+      : { publicationTitle: record.container }),
     ...(record.volume === undefined ? {} : { volume: record.volume }),
     ...(record.issue === undefined ? {} : { issue: record.issue }),
     ...(record.pages === undefined ? {} : { pages: record.pages }),
