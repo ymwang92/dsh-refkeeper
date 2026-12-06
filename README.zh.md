@@ -14,7 +14,7 @@
 
 ## 目录
 
-[功能](#功能) · [MCP server](#mcp-server) · [支持的标识符](#支持的标识符) · [支持的引用格式](#支持的引用格式) · [为什么不自己复制](#为什么不自己复制) · [安装](#安装) · [使用](#使用) · [输出示例](#输出示例) · [判定规则](#判定规则) · [数据与隐私](#数据与隐私) · [开发](#开发) · [更新记录](#更新记录) · [许可证](#许可证)
+[功能](#功能) · [MCP server](#mcp-server) · [Zotero](#zotero) · [支持的标识符](#支持的标识符) · [支持的引用格式](#支持的引用格式) · [为什么不自己复制](#为什么不自己复制) · [安装](#安装) · [使用](#使用) · [输出示例](#输出示例) · [判定规则](#判定规则) · [数据与隐私](#数据与隐私) · [开发](#开发) · [更新记录](#更新记录) · [许可证](#许可证)
 
 ## 功能
 
@@ -143,6 +143,19 @@ gemini mcp add --transport http refkeeper http://127.0.0.1:3001/mcp
 - **Cursor：** 运行 `/add-plugin`，或从 Cursor 的 marketplace 导入此仓库。
 
 这些市场插件会通过 `npx` 从 npm 下载 `dsh-refkeeper`，因此安装前必须先在 npm 发布对应版本。CI 会同时校验市场清单与 npm 包的版本。
+
+## Zotero
+
+可将本地 Refkeeper HTTP 服务作为 Zotero 搜索翻译器使用：
+
+1. 运行 `npx -y --package=dsh-refkeeper@0.2.0 refkeeper-mcp-http` 启动服务。默认 MCP 地址为 `http://127.0.0.1:3001/mcp`。
+2. 将 [`zotero/Refkeeper.js`](zotero/Refkeeper.js) 复制到 Zotero 的 translators 目录（macOS：`~/Zotero/translators/`）。
+3. 在 Zotero 中选择 **新建条目 → 由标识符查找**，输入 DOI 或 ISBN。Zotero 会查询本地 Refkeeper 服务并添加匹配条目。
+
+BibTeX citekey 支持两种策略：
+
+- **`legacy`（默认）：** 与旧版导出行为逐字节保持一致。省略 `citekeyStrategy` 即使用此策略。
+- **`better-bibtex`：** 使用 Better BibTeX 默认公式 `auth.lower + shorttitle(3,3) + year`。使用 MCP 导出时，在 `ref_export` 调用中将 `citekeyStrategy` 设为 `better-bibtex`；省略该参数则使用 `legacy`。
 
 ## 支持的标识符
 

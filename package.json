@@ -52,6 +52,7 @@
   },
   "files": [
     "lib",
+    "zotero",
     "cordis.patch.yml",
     "locale",
     "docs/images/icon.png",

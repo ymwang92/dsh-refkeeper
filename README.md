@@ -14,7 +14,7 @@ If this plugin saves you time, a star on GitHub helps other people find it. If y
 
 ## Contents
 
-[Features](#what-it-does) · [MCP server](#mcp-server) · [Supported identifiers](#supported-identifiers) · [Supported reference formats](#supported-reference-formats) · [Why this matters](#why-not-just-copy-the-citations-by-hand) · [Install](#install) · [Use](#use) · [Output](#what-the-output-looks-like) · [Verification](#how-a-paper-is-accepted-or-rejected) · [Privacy](#data-and-privacy) · [Development](#development) · [Changelog](#changelog) · [License](#license)
+[Features](#what-it-does) · [MCP server](#mcp-server) · [Zotero](#zotero) · [Supported identifiers](#supported-identifiers) · [Supported reference formats](#supported-reference-formats) · [Why this matters](#why-not-just-copy-the-citations-by-hand) · [Install](#install) · [Use](#use) · [Output](#what-the-output-looks-like) · [Verification](#how-a-paper-is-accepted-or-rejected) · [Privacy](#data-and-privacy) · [Development](#development) · [Changelog](#changelog) · [License](#license)
 
 ## What it does
 
@@ -145,6 +145,19 @@ Install the marketplace entry in your client to add the MCP server from this rep
 - **Cursor:** run `/add-plugin` or import this repository from Cursor’s marketplace.
 
 These marketplace entries use `npx` to download `dsh-refkeeper` from npm, so the matching package version must already be published to npm before installing the plugin. The marketplace and package versions are checked together in CI.
+
+## Zotero
+
+Use the local Refkeeper HTTP service as a Zotero search translator:
+
+1. Start the service with `npx -y --package=dsh-refkeeper@0.2.0 refkeeper-mcp-http`. By default, its MCP endpoint is `http://127.0.0.1:3001/mcp`.
+2. Copy [`zotero/Refkeeper.js`](zotero/Refkeeper.js) into Zotero’s translators directory (on macOS: `~/Zotero/translators/`).
+3. In Zotero, choose **New Item → Add Item(s) by Identifier** and enter a DOI or ISBN. Zotero will query the local Refkeeper service and add the matching item.
+
+BibTeX citekeys support two strategies:
+
+- **`legacy` (default):** keeps citekeys byte-for-byte compatible with the previous export behavior. Omit `citekeyStrategy` to use it.
+- **`better-bibtex`:** uses Better BibTeX’s default formula, `auth.lower + shorttitle(3,3) + year`. For MCP exports, set `citekeyStrategy` to `better-bibtex` in the `ref_export` call; omit it for `legacy`.
 
 ## Supported identifiers
 
