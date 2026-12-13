@@ -96,4 +96,4 @@ type CitekeyStrategy = 'legacy' | 'better-bibtex';
  * original byte-for-byte formula; Better BibTeX is an explicit opt-in strategy.
  */
 declare function makeCiteKey(ref: StoredReference, taken: Set<string>, strategy?: CitekeyStrategy): string;
-export { RefAuthor as a, StoredReference as c, REF_TYPES as i, makeCiteKey as n, RefType as o, QuarantineState as r, StoreState as s, CitekeyStrategy as t };
+export { RefAuthor as a, StoredReference as c, REF_TYPES as i, StoredVerificationStatus as l, makeCiteKey as n, RefType as o, QuarantineState as r, StoreState as s, CitekeyStrategy as t };

@@ -4,6 +4,8 @@ import { McpServer } from '@modelcontextprotocol/server'
 import packageJson from '../../package.json'
 import { z } from 'zod'
 import { dedupeAuthorNames } from '../core/authors.ts'
+import { checkCitationConsistency, renderAuditReport, summarizeAudit } from '../core/audit.ts'
+import type { AuditEntry } from '../core/audit.ts'
 import { saveFromPayload } from '../host/store-command.ts'
 import { extractCandidates } from '../core/candidates.ts'
 import { renderExport } from '../export/index.ts'
@@ -114,6 +116,15 @@ const libraryListInputSchema = z.object({
   idPrefix: z.string().min(1).max(500).optional(),
 }).strict()
 
+const auditInputSchema = z.object({
+  includeQuarantine: z.boolean().optional().default(true),
+}).strict()
+
+const consistencyInputSchema = z.object({
+  text: z.string().min(1).max(100_000),
+  includeUncited: z.boolean().optional().default(true),
+}).strict()
+
 const libraryGetInputSchema = z.object({
   id: z.string().min(1).max(1000),
 }).strict()
@@ -186,6 +197,27 @@ function summaryOf(reference: StoredReference, status: string) {
     ...(reference.year !== undefined ? { year: reference.year } : {}),
     identifiers: reference.identifiers,
   }
+}
+
+function auditEntryOf(reference: StoredReference): AuditEntry {
+  const verification = reference.verification
+  return {
+    id: reference.id,
+    title: reference.title,
+    status: verification.status,
+    ...(verification.passed === undefined ? {} : { passed: verification.passed }),
+    ...(verification.checks === undefined ? {} : { checks: verification.checks }),
+    ...(verification.sources === undefined ? {} : { sources: verification.sources }),
+    ...(verification.reasons === undefined ? {} : { reasons: verification.reasons }),
+    ...(verification.note === undefined ? {} : { note: verification.note }),
+    ...(verification.checkedAt === undefined ? {} : { checkedAt: verification.checkedAt }),
+  }
+}
+
+async function loadStoreReadOnly(libraryDir: string) {
+  // A legacy store normally creates a migration backup while loading. Audit
+  // tools only need its in-memory normalized state and must never write files.
+  return loadStore(libraryDir, { backup: async () => {} })
 }
 
 export interface RefkeeperMcpOptions {
@@ -293,6 +325,42 @@ export function createRefkeeperMcpServer(options: RefkeeperMcpOptions = {}): Mcp
     return quarantined
       ? textResult({ directory: libraryDir, found: true, collection: 'quarantine', status: 'quarantined', reference: quarantined })
       : textResult({ directory: libraryDir, found: false, id })
+  })
+
+  server.registerTool('ref_audit', {
+    description: `Audit local references in ${libraryDir}/refs/. Read-only; optionally include refs/quarantine.json.`,
+    inputSchema: auditInputSchema,
+  }, async ({ includeQuarantine }) => {
+    const [store, quarantine] = await Promise.all([
+      loadStoreReadOnly(libraryDir),
+      includeQuarantine ? loadQuarantine(libraryDir) : Promise.resolve({ entries: [] as StoredReference[] }),
+    ])
+    const entries = [...store.state.references, ...quarantine.entries].map(auditEntryOf)
+    const summary = summarizeAudit(entries)
+    return textResult({
+      directory: libraryDir,
+      summary,
+      report: renderAuditReport(summary, [], 'en'),
+    })
+  })
+
+  server.registerTool('ref_consistency', {
+    description: `Check citation numbers in body text against local references in ${libraryDir}/refs/ and refs/quarantine.json. Read-only; no registry requests are made.`,
+    inputSchema: consistencyInputSchema,
+  }, async ({ text, includeUncited }) => {
+    const [store, quarantine] = await Promise.all([
+      loadStoreReadOnly(libraryDir),
+      loadQuarantine(libraryDir),
+    ])
+    const entries = [...store.state.references, ...quarantine.entries].map(auditEntryOf)
+    const summary = summarizeAudit(entries)
+    const issues = checkCitationConsistency(text, entries, includeUncited, 'en')
+    return textResult({
+      directory: libraryDir,
+      summary,
+      issues,
+      report: renderAuditReport(summary, issues, 'en'),
+    })
   })
 
   server.registerTool('ref_library_save', {

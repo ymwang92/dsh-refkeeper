@@ -4,6 +4,8 @@ import { homedir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
 
 import { dedupeAuthorNames } from '../core/authors.ts'
+import { checkCitationConsistency, renderAuditReport, summarizeAudit } from '../core/audit.ts'
+import type { AuditEntry, ConsistencyIssue } from '../core/audit.ts'
 import { encodeDir, encodeRegistrySettings } from '../core/panel.ts'
 import { REGISTRY_IDS, normalizeRegistrySettings } from '../core/registry-settings.ts'
 import type { CitekeyStrategy, NormalizedRegistrySettings, RegistryId, RegistrySettings } from '../core/registry-settings.ts'
@@ -45,6 +47,7 @@ export const STORE_USAGE = [
   '  /refs export [--ids=id,id] [--choose-dir] [--all]  panel tick-box selection',
   '  /refs dir [--set=<base64url(path)>|--clear]         default export folder',
   '  /refs settings [--payload=<base64url(json)>]         registry endpoints/privacy',
+  '  /refs audit [--text="<body>"] [--no-uncited] [--json] read-only audit report',
   'export defaults to the references captured by the last `/refs capture --save`;',
   'add --all to export the whole library instead. Without --out, files go to the',
   'folder set by `/refs dir --set=…`, else to refs/exports/ in the workspace.',
@@ -59,7 +62,7 @@ export const STORE_USAGE = [
  * here but missing from that routing list reaches `runRefsCommand` and is
  * reported as `unknown subcommand`, which is exactly what happened to `dir`.
  */
-export const STORE_SUBCOMMANDS = ['save', 'export', 'list', 'remove', 'edit', 'enrich', 'dir', 'settings', 'promote'] as const
+export const STORE_SUBCOMMANDS = ['save', 'export', 'list', 'remove', 'edit', 'enrich', 'dir', 'settings', 'promote', 'audit'] as const
 
 export type StoreSubcommand = (typeof STORE_SUBCOMMANDS)[number]
 
@@ -94,6 +97,11 @@ export interface ParsedStoreCommand {
   readonly yes: boolean
   readonly manual: boolean
   readonly reason: string
+  readonly text: string
+  readonly hasText: boolean
+  readonly noUncited: boolean
+  readonly jsonOutput: boolean
+  readonly locale: 'zh' | 'en'
 }
 
 function tokenize(raw: string): string[] {
@@ -187,12 +195,53 @@ export function parseStoreCommand(raw: string): ParsedStoreCommand | { readonly 
     yes: false,
     manual: false,
     reason: '',
+    text: '',
+    hasText: false,
+    noUncited: false,
+    jsonOutput: false,
+    locale: 'zh',
   }
   const out: { -readonly [K in keyof ParsedStoreCommand]: ParsedStoreCommand[K] } = { ...parsed }
   const targets: string[] = []
   let hasExplicitFormat = false
 
-  for (const token of tokens) {
+  for (let tokenIndex = 0; tokenIndex < tokens.length; tokenIndex += 1) {
+    const token = tokens[tokenIndex] ?? ''
+    if (token === '--text') {
+      if (sub !== 'audit') return { error: '--text is valid only for audit' }
+      const text = tokens[tokenIndex + 1]
+      if (text === undefined) return { error: '--text needs a quoted body' }
+      out.text = text
+      out.hasText = true
+      tokenIndex += 1
+      continue
+    }
+    const text = /^--text=(.*)$/u.exec(token)
+    if (text) {
+      if (sub !== 'audit') return { error: '--text is valid only for audit' }
+      out.text = text[1] ?? ''
+      out.hasText = true
+      continue
+    }
+    if (token === '--no-uncited') {
+      if (sub !== 'audit') return { error: '--no-uncited is valid only for audit' }
+      out.noUncited = true
+      continue
+    }
+    if (token === '--json') {
+      if (sub !== 'audit') return { error: '--json is valid only for audit' }
+      out.jsonOutput = true
+      continue
+    }
+    const locale = /^--locale=(.*)$/u.exec(token)
+    if (locale) {
+      if (sub !== 'audit') return { error: '--locale is valid only for audit' }
+      if (locale[1] !== 'zh' && locale[1] !== 'en') {
+        return { error: '--locale must be zh or en' }
+      }
+      out.locale = locale[1]
+      continue
+    }
     if (token === '--quarantine') {
       out.quarantine = true
       continue
@@ -305,6 +354,21 @@ export function parseStoreCommand(raw: string): ParsedStoreCommand | { readonly 
       return { error: 'settings takes no arguments or one --payload=<base64url(json)>' }
     }
     return out
+  }
+
+  if (sub === 'audit') {
+    if (out.noUncited && !out.hasText) return { error: '--no-uncited requires --text' }
+    if (
+      out.payload !== '' || out.json !== '' || out.format !== 'both' || out.formats.length > 0 || out.out !== '' ||
+      out.quarantine || out.includeQuarantine || out.chooseDir || out.dirChoose || out.dirClear || out.dirPath !== '' ||
+      out.targets.length > 0 || out.ids.length > 0 || out.all || out.yes || out.manual || out.reason !== ''
+    ) {
+      return { error: 'audit takes only --text, --no-uncited, --json and --locale=zh|en' }
+    }
+    return out
+  }
+  if (out.hasText || out.noUncited || out.jsonOutput || out.locale !== 'zh') {
+    return { error: '--text, --no-uncited, --json and --locale are valid only for audit' }
   }
 
   if (sub === 'save' && out.payload === '' && out.json === '') {
@@ -1881,6 +1945,59 @@ export async function enrichReferences(
   })
 }
 
+function auditEntryFromReference(reference: StoredReference): AuditEntry {
+  const verification = reference.verification
+  return {
+    id: reference.id,
+    title: reference.title,
+    status: verification.status,
+    ...(verification.passed === undefined ? {} : { passed: verification.passed }),
+    ...(verification.checks === undefined ? {} : { checks: verification.checks }),
+    ...(verification.sources === undefined ? {} : { sources: verification.sources }),
+    ...(verification.reasons === undefined ? {} : { reasons: verification.reasons }),
+    ...(verification.note === undefined ? {} : { note: verification.note }),
+    ...(verification.checkedAt === undefined ? {} : { checkedAt: verification.checkedAt }),
+  }
+}
+
+function renderAuditSummary(summary: ReturnType<typeof summarizeAudit>, locale: 'zh' | 'en'): string {
+  const lines = [
+    locale === 'zh'
+      ? `文献共 ${summary.total} 条：${summary.verified} 条核实通过，${summary.warning + summary.quarantined} 条待查，${summary.unverified + summary.manual + summary.unchecked} 条未核验。`
+      : `${summary.total} reference${summary.total === 1 ? '' : 's'}: ${summary.verified} verified, ${summary.warning + summary.quarantined} pending review, ${summary.unverified + summary.manual + summary.unchecked} unverified.`,
+    locale === 'zh'
+      ? `状态计数：warning ${summary.warning}，unverified ${summary.unverified}，quarantined ${summary.quarantined}，manual ${summary.manual}。`
+      : `Status counts: warning ${summary.warning}, unverified ${summary.unverified}, quarantined ${summary.quarantined}, manual ${summary.manual}.`,
+  ]
+  if (summary.uncheckedIds.length > 0) {
+    lines.push(locale === 'zh'
+      ? `状态未知 ID：${summary.uncheckedIds.join('、')}`
+      : `Unknown-status IDs: ${summary.uncheckedIds.join(', ')}`)
+  }
+  return lines.join('\n')
+}
+
+async function runAudit(parsed: ParsedStoreCommand, deps: StoreCommandDeps): Promise<StoreCommandResult> {
+  const now = deps.now?.() ?? new Date().toISOString()
+  const [store, quarantine] = await Promise.all([
+    // Reading an audit must not create a migration backup as a side effect.
+    loadStore(deps.workspace, { now, backup: async () => {} }),
+    loadQuarantine(deps.workspace, { now }),
+  ])
+  const entries = [...store.state.references, ...quarantine.entries].map(auditEntryFromReference)
+  const summary = summarizeAudit(entries)
+  const issues: ConsistencyIssue[] = parsed.hasText
+    ? checkCitationConsistency(parsed.text, entries, !parsed.noUncited, parsed.locale)
+    : []
+  const report = parsed.hasText
+    ? renderAuditReport(summary, issues, parsed.locale)
+    : renderAuditSummary(summary, parsed.locale)
+  return {
+    kind: 'success',
+    text: parsed.jsonOutput ? JSON.stringify({ summary, issues, report }) : report,
+  }
+}
+
 /** Execute one `/refs save|remove|export|list|edit` line. */
 export async function runStoreCommand(
   raw: string,
@@ -1889,6 +2006,7 @@ export async function runStoreCommand(
   const parsed = parseStoreCommand(raw)
   if ('error' in parsed) return { kind: 'error', text: `${parsed.error}\n${STORE_USAGE}` }
   try {
+    if (parsed.sub === 'audit') return await runAudit(parsed, deps)
     if (parsed.sub === 'settings') return await runRegistrySettingsCommand(parsed.payload, deps.workspace)
     if (parsed.sub === 'save') return await runSave(parsed, deps)
     if (parsed.sub === 'edit') {

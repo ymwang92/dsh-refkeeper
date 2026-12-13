@@ -106,7 +106,7 @@ describe('stdio MCP server', () => {
       const result = listed.result as { readonly tools?: readonly { readonly name: string }[] }
       expect(result.tools?.map((tool) => tool.name)).toEqual([
         'ref_extract', 'ref_verify', 'ref_export',
-        'ref_library_list', 'ref_library_get', 'ref_library_save',
+        'ref_library_list', 'ref_library_get', 'ref_audit', 'ref_consistency', 'ref_library_save',
       ])
 
       const called = await request(3, 'tools/call', {

@@ -38,6 +38,8 @@ import type { DirectorySetting } from './core/panel.ts'
 import { DEFAULT_REGISTRY_BASE_URLS, REGISTRY_IDS } from './core/registry-settings.ts'
 import type { NormalizedRegistrySettings, RegistryId, RegistrySettings } from './core/registry-settings.ts'
 import { encodeFlag } from './ui/payload.ts'
+import { latestAuditCommandResult } from './ui/audit-command.ts'
+import type { AuditCommandResult } from './ui/audit-command.ts'
 import { stringsFor } from './ui/strings.ts'
 import type { Strings } from './ui/strings.ts'
 import { UI_TOKENS } from './ui/tokens.ts'
@@ -1109,7 +1111,12 @@ function CaptureButton(): React.ReactElement {
 function CapturePanel(props: PanelProps): React.ReactElement | null {
   const current = usePanelState()
   const text = useStrings()
+  const commandEvents = useCommandEvents(props.sessionId)
   const [notice, setNotice] = React.useState('')
+  const [auditRequest, setAuditRequest] = React.useState<{
+    readonly baselineSize: number
+    readonly result?: AuditCommandResult
+  }>()
   // Bumped by the refresh button: the snapshot cache is keyed by revision, and
   // a transcript the client never re-delivers would otherwise stay stale.
   const [nonce, setNonce] = React.useState(0)
@@ -1133,7 +1140,10 @@ function CapturePanel(props: PanelProps): React.ReactElement | null {
   const batchKey = batch === undefined ? '' : `${batch.capturedAt}:${String(batch.entries.length)}`
   const [view, setView] = React.useState<PanelView>({ kind: 'list' })
   React.useEffect(() => {
-    if (!current.open) setView({ kind: 'list' })
+    if (!current.open) {
+      setView({ kind: 'list' })
+      setAuditRequest(undefined)
+    }
   }, [current.open])
   React.useEffect(() => {
     const settingsWindow = latestRegistrySettings
@@ -1212,11 +1222,81 @@ function CapturePanel(props: PanelProps): React.ReactElement | null {
     run(`/refs promote ${parts.join(' ')}`)
   }
 
+  const pendingAuditResult = auditRequest === undefined
+    ? undefined
+    : latestAuditCommandResult(commandEvents.runs, commandEvents.commands, auditRequest.baselineSize)
+  const auditResult = auditRequest?.result ?? pendingAuditResult
+  React.useEffect(() => {
+    if (auditRequest === undefined || auditRequest.result !== undefined || pendingAuditResult === undefined) return
+    setAuditRequest((previous) => {
+      if (previous === undefined || previous.result !== undefined) return previous
+      return { ...previous, result: pendingAuditResult }
+    })
+  }, [auditRequest, pendingAuditResult])
+
   if (!current.open) return null
 
-  const run = (line: string): void => {
-    setNotice(dispatch(props.inputActions, line) ? '' : text.unavailable)
+  const run = (line: string): boolean => {
+    const dispatched = dispatch(props.inputActions, line)
+    setNotice(dispatched ? '' : text.unavailable)
+    return dispatched
   }
+
+  const startAudit = (): void => {
+    const baselineSize = commandEvents.size
+    setAuditRequest({ baselineSize })
+    const localeTag = (activeLocale() ?? (typeof document === 'undefined' ? 'en' : document.documentElement.lang)).toLowerCase()
+    const locale = localeTag.startsWith('zh') ? 'zh' : 'en'
+    if (!run(`/refs audit --json --locale=${locale}`)) {
+      setAuditRequest({ baselineSize, result: { kind: 'error', report: text.auditError } })
+    }
+  }
+
+  const auditPanel = auditRequest === undefined
+    ? null
+    : React.createElement(
+        'section',
+        {
+          role: 'region',
+          'aria-label': text.auditReport,
+          style: {
+            display: 'grid',
+            gap: UI_TOKENS.spacing.xs,
+            marginTop: UI_TOKENS.spacing.sm,
+            padding: UI_TOKENS.spacing.sm,
+            maxHeight: '220px',
+            minHeight: 0,
+            overflowY: 'auto',
+            border: '1px solid var(--dsw-alias-border-l1, rgba(128,128,128,.24))',
+            borderRadius: UI_TOKENS.radius.panel,
+            background: 'var(--dsw-alias-bg-l1, rgba(128,128,128,.035))',
+          },
+        },
+        React.createElement(
+          'div',
+          { style: { ...ROW_STYLE, justifyContent: 'space-between' } },
+          React.createElement('strong', { style: { fontSize: UI_TOKENS.fontSize.caption } }, text.auditReport),
+          React.createElement('button', {
+            type: 'button',
+            onClick: () => setAuditRequest(undefined),
+            style: { ...BASE_BUTTON, padding: '3px 7px' },
+          }, text.auditClose),
+        ),
+        React.createElement(
+          'div',
+          {
+            role: auditResult?.kind === 'error' ? 'alert' : 'status',
+            'aria-live': auditResult?.kind === 'error' ? 'assertive' : 'polite',
+            style: {
+              whiteSpace: 'pre-wrap',
+              overflowWrap: 'anywhere',
+              fontSize: UI_TOKENS.fontSize.caption,
+              color: auditResult?.kind === 'error' ? UI_TOKENS.color.warning : UI_TOKENS.color.neutral,
+            },
+          },
+          auditResult?.report ?? text.auditLoading,
+        ),
+      )
 
   const formatOption = (key: 'bibtex' | 'ris' | 'bbtBibtex' | 'cslJson', label: string): React.ReactElement =>
     React.createElement(
@@ -1534,7 +1614,13 @@ function CapturePanel(props: PanelProps): React.ReactElement | null {
               { type: 'button', disabled: !canExport, onClick: () => run(exportLine(current, '--all')), style: exportStyle() },
               text.exportAll,
             ),
+            React.createElement(
+              'button',
+              { type: 'button', onClick: startAudit, style: BASE_BUTTON },
+              text.audit,
+            ),
           ),
+          auditPanel,
           notice === ''
             ? null
             : React.createElement('div', { style: { marginTop: '6px', color: UI_TOKENS.color.warning, flexShrink: 0 } }, notice),

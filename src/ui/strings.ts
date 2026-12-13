@@ -11,6 +11,11 @@ export interface Strings {
   readonly capture: string
   readonly export: string
   readonly exportAll: string
+  readonly audit: string
+  readonly auditLoading: string
+  readonly auditReport: string
+  readonly auditClose: string
+  readonly auditError: string
   readonly defaultDirLabel: string
   readonly storedNotice: string
   readonly defaultDirUnset: string
@@ -118,6 +123,11 @@ export const EN: Strings = {
   capture: 'Capture references',
   export: 'Export this capture',
   exportAll: 'Export all references',
+  audit: 'Audit references',
+  auditLoading: 'Running audit…',
+  auditReport: 'Reference audit report',
+  auditClose: 'Close report',
+  auditError: 'Could not start the audit command. Reopen the panel and retry.',
   defaultDirLabel: 'Export to',
   storedNotice: '{n} saved to refs/refs.json in this workspace',
   defaultDirUnset: 'not set (refs/exports/)',
@@ -223,6 +233,11 @@ export const ZH: Strings = {
   capture: '捕获文献',
   export: '导出本次捕获',
   exportAll: '导出全部文献',
+  audit: '检查文献',
+  auditLoading: '正在检查…',
+  auditReport: '文献检查报告',
+  auditClose: '关闭报告',
+  auditError: '无法启动检查命令，请重新打开面板再试。',
   defaultDirLabel: '导出到',
   storedNotice: '{n} 条已存入工作区的 refs/refs.json',
   defaultDirUnset: '未设置（refs/exports/）',

@@ -136,7 +136,7 @@ describe('MCP Streamable HTTP server', () => {
       const tools = (listed.message?.result as { readonly tools?: readonly { readonly name: string }[] } | undefined)?.tools
       expect(tools?.map((tool) => tool.name)).toEqual([
         'ref_extract', 'ref_verify', 'ref_export',
-        'ref_library_list', 'ref_library_get', 'ref_library_save',
+        'ref_library_list', 'ref_library_get', 'ref_audit', 'ref_consistency', 'ref_library_save',
       ])
 
       const rejectedOrigin = await postRpc(http.endpoint, 20, 'tools/list', {}, sessionId, 'http://evil.example')

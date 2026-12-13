@@ -1,5 +1,5 @@
 import { a as VerifyOutcome, c as ReasonCode, d as SourceRecord, f as VerificationReport, h as RegistryId, i as VerificationClaim, l as SOURCE_IDS, m as RegistryBaseUrls, n as LookupOptions, o as verifyCandidate, p as VerificationStatus, r as LookupResult, s as ConditionCheck, u as SourceId } from "./lookup-kamDa9zc.js";
-import { a as RefAuthor, c as StoredReference, i as REF_TYPES, n as makeCiteKey, o as RefType, r as QuarantineState, s as StoreState, t as CitekeyStrategy } from "./citekey-BeFoBHFR.js";
+import { a as RefAuthor, c as StoredReference, i as REF_TYPES, l as StoredVerificationStatus, n as makeCiteKey, o as RefType, r as QuarantineState, s as StoreState, t as CitekeyStrategy } from "./citekey-gTROllMh.js";
 /** Optional contact and endpoint overrides for public registry URL construction. */
 export interface ContactOptions {
   readonly mailto?: string | undefined;
@@ -88,6 +88,41 @@ export declare function isValidIsbn10(value: string): boolean;
  * first and "what might be interesting" last.
  */
 export declare function extractIdentifiers(text: string): IdentifierHit[];
+export interface AuditEntry {
+  readonly id: string;
+  readonly title: string;
+  readonly status: StoredVerificationStatus;
+  readonly passed?: number;
+  readonly checks?: {
+    readonly title?: number;
+    readonly yearDelta?: number;
+    readonly firstAuthor?: boolean;
+  };
+  readonly sources?: readonly string[];
+  readonly reasons?: readonly string[];
+  readonly note?: string;
+  readonly checkedAt?: string;
+}
+export interface AuditSummary {
+  readonly total: number;
+  readonly verified: number;
+  readonly warning: number;
+  readonly unverified: number;
+  readonly quarantined: number;
+  readonly manual: number;
+  readonly unchecked: number;
+  readonly uncheckedIds: readonly string[];
+  readonly entries: readonly AuditEntry[];
+}
+export interface ConsistencyIssue {
+  readonly kind: 'cited-but-missing' | 'in-library-not-cited' | 'malformed-citation';
+  readonly citation?: string;
+  readonly id?: string;
+  readonly detail: string;
+}
+export declare function summarizeAudit(entries: readonly AuditEntry[]): AuditSummary;
+export declare function checkCitationConsistency(text: string, entries: readonly AuditEntry[], includeUncited?: boolean, locale?: 'zh' | 'en'): ConsistencyIssue[];
+export declare function renderAuditReport(summary: AuditSummary, issues: readonly ConsistencyIssue[], locale?: 'zh' | 'en'): string;
 /** Keep the first spelling and citation order while collapsing equivalent author names. */
 export declare function dedupeAuthorNames(authors: readonly string[]): string[];
 /**
