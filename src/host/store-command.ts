@@ -4,7 +4,7 @@ import { homedir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
 
 import { dedupeAuthorNames } from '../core/authors.ts'
-import { checkCitationConsistency, renderAuditReport, summarizeAudit } from '../core/audit.ts'
+import { checkCitationConsistency, citationOrderNotice, renderAuditReport, summarizeAudit } from '../core/audit.ts'
 import type { AuditEntry, ConsistencyIssue } from '../core/audit.ts'
 import { encodeDir, encodeRegistrySettings } from '../core/panel.ts'
 import { REGISTRY_IDS, normalizeRegistrySettings } from '../core/registry-settings.ts'
@@ -1962,6 +1962,8 @@ function auditEntryFromReference(reference: StoredReference): AuditEntry {
 
 function renderAuditSummary(summary: ReturnType<typeof summarizeAudit>, locale: 'zh' | 'en'): string {
   const lines = [
+    citationOrderNotice(locale),
+    '',
     locale === 'zh'
       ? `文献共 ${summary.total} 条：${summary.verified} 条核实通过，${summary.warning + summary.quarantined} 条待查，${summary.unverified + summary.manual + summary.unchecked} 条未核验。`
       : `${summary.total} reference${summary.total === 1 ? '' : 's'}: ${summary.verified} verified, ${summary.warning + summary.quarantined} pending review, ${summary.unverified + summary.manual + summary.unchecked} unverified.`,

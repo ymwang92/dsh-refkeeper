@@ -35,6 +35,12 @@ export interface ConsistencyIssue {
   readonly detail: string
 }
 
+export function citationOrderNotice(locale: 'zh' | 'en' = 'zh'): string {
+  return locale === 'zh'
+    ? '编号按文献表当前顺序，正文里的编号须与这个顺序对应（如包含隔离库，则主库在前、隔离库在后）。'
+    : 'Citation numbers follow the current reference-list order; body citations must match (main library first, then quarantine when included).'
+}
+
 const STATUSES = new Set<StoredVerificationStatus>([
   'verified',
   'warning',
@@ -118,6 +124,13 @@ function parseNumericMarker(body: string, bracketed: boolean): MarkerResult {
   return { ok: true, ranges }
 }
 
+function isNumericParentheticalMarker(body: string): boolean {
+  const compact = body.replace(/\s+/gu, '')
+  // A bare conventional publication year is prose, not a reference-list index.
+  if (/^(?:18|19|20|21)\d{2}$/u.test(compact)) return false
+  return /^\d+(?:[-–—]\d+)?(?:,\d+(?:[-–—]\d+)?)*$/u.test(compact)
+}
+
 export function checkCitationConsistency(
   text: string,
   entries: readonly AuditEntry[],
@@ -132,10 +145,12 @@ export function checkCitationConsistency(
   for (const match of text.matchAll(markerPattern)) {
     const isBracket = match[1] !== undefined
     const body = match[1] ?? match[2] ?? ''
+    if (!isBracket && !isNumericParentheticalMarker(body)) continue
     const citation = match[0]
     const parsed = parseNumericMarker(body, isBracket)
     if (parsed.ok === 'ignore') continue
     if (!parsed.ok) {
+      if (!isBracket) continue
       issues.push({
         kind: 'malformed-citation',
         citation,
@@ -157,7 +172,6 @@ export function checkCitationConsistency(
       }
     }
 
-    // Parenthetical author/year prose such as (Smith, 2020) is not a marker.
   }
 
   for (const [number, marker] of missing) {
@@ -261,6 +275,8 @@ export function renderAuditReport(
   const unchecked = summary.unverified + summary.manual + summary.unchecked
   const labels = locale === 'zh' ? STATUS_LABELS_ZH : STATUS_LABELS_EN
   const lines = [
+    citationOrderNotice(locale),
+    '',
     locale === 'zh'
       ? `文献共 ${summary.total} 条：${summary.verified} 条核实通过，${pending} 条待查，${unchecked} 条未核验。`
       : `${summary.total} reference${summary.total === 1 ? '' : 's'}: ${summary.verified} verified, ${pending} pending review, ${unchecked} unverified.`,
