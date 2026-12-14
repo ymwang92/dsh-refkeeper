@@ -14,6 +14,8 @@ export interface Strings {
   readonly audit: string
   readonly auditLoading: string
   readonly auditReport: string
+  readonly auditScope: string
+  readonly auditScrollHint: string
   readonly auditClose: string
   readonly auditError: string
   readonly defaultDirLabel: string
@@ -126,6 +128,8 @@ export const EN: Strings = {
   audit: 'Audit references',
   auditLoading: 'Running audit…',
   auditReport: 'Reference audit report',
+  auditScope: 'This report checks your entire reference library, including saved and quarantined items—not just this capture.',
+  auditScrollHint: 'Scroll the report below to review all details and entries.',
   auditClose: 'Close report',
   auditError: 'Could not start the audit command. Reopen the panel and retry.',
   defaultDirLabel: 'Export to',
@@ -236,6 +240,8 @@ export const ZH: Strings = {
   audit: '检查文献',
   auditLoading: '正在检查…',
   auditReport: '文献检查报告',
+  auditScope: '本报告检查整个文献库，包括已保存和隔离的条目，不只检查本次捕获。',
+  auditScrollHint: '可在下方滚动查看完整报告和全部条目。',
   auditClose: '关闭报告',
   auditError: '无法启动检查命令，请重新打开面板再试。',
   defaultDirLabel: '导出到',

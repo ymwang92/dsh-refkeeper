@@ -41,6 +41,12 @@ export function citationOrderNotice(locale: 'zh' | 'en' = 'zh'): string {
     : 'Citation numbers follow the current reference-list order; body citations must match (main library first, then quarantine when included).'
 }
 
+export function emptyLibraryNotice(locale: 'zh' | 'en' = 'zh'): string {
+  return locale === 'zh'
+    ? '文献库为空：目前没有已保存或隔离的文献条目；这不代表本次捕获失败。'
+    : 'The reference library is empty: there are no saved or quarantined items. This does not mean the latest capture failed.'
+}
+
 const STATUSES = new Set<StoredVerificationStatus>([
   'verified',
   'warning',
@@ -281,6 +287,7 @@ export function renderAuditReport(
       ? `文献共 ${summary.total} 条：${summary.verified} 条核实通过，${pending} 条待查，${unchecked} 条未核验。`
       : `${summary.total} reference${summary.total === 1 ? '' : 's'}: ${summary.verified} verified, ${pending} pending review, ${unchecked} unverified.`,
   ]
+  if (summary.total === 0) lines.push('', emptyLibraryNotice(locale))
 
   for (const status of STATUS_ORDER) {
     const count = countForStatus(summary, status)

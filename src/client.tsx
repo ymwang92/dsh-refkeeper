@@ -1261,12 +1261,14 @@ function CapturePanel(props: PanelProps): React.ReactElement | null {
           'aria-label': text.auditReport,
           style: {
             display: 'grid',
+            gridTemplateRows: 'auto auto auto minmax(0, 1fr)',
             gap: UI_TOKENS.spacing.xs,
             marginTop: UI_TOKENS.spacing.sm,
             padding: UI_TOKENS.spacing.sm,
-            maxHeight: '220px',
+            height: 'min(420px, 65vh)',
+            maxHeight: '420px',
             minHeight: 0,
-            overflowY: 'auto',
+            overflow: 'hidden',
             border: '1px solid var(--dsw-alias-border-l1, rgba(128,128,128,.24))',
             borderRadius: UI_TOKENS.radius.panel,
             background: 'var(--dsw-alias-bg-l1, rgba(128,128,128,.035))',
@@ -1284,10 +1286,23 @@ function CapturePanel(props: PanelProps): React.ReactElement | null {
         ),
         React.createElement(
           'div',
+          { style: { fontSize: UI_TOKENS.fontSize.caption, color: UI_TOKENS.color.neutral } },
+          text.auditScope,
+        ),
+        React.createElement(
+          'div',
+          { style: { fontSize: UI_TOKENS.fontSize.caption, color: UI_TOKENS.color.neutral } },
+          text.auditScrollHint,
+        ),
+        React.createElement(
+          'div',
           {
             role: auditResult?.kind === 'error' ? 'alert' : 'status',
             'aria-live': auditResult?.kind === 'error' ? 'assertive' : 'polite',
             style: {
+              minHeight: 0,
+              overflowY: 'auto',
+              overscrollBehavior: 'contain',
               whiteSpace: 'pre-wrap',
               overflowWrap: 'anywhere',
               fontSize: UI_TOKENS.fontSize.caption,

@@ -4,7 +4,7 @@ import { homedir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
 
 import { dedupeAuthorNames } from '../core/authors.ts'
-import { checkCitationConsistency, citationOrderNotice, renderAuditReport, summarizeAudit } from '../core/audit.ts'
+import { checkCitationConsistency, citationOrderNotice, emptyLibraryNotice, renderAuditReport, summarizeAudit } from '../core/audit.ts'
 import type { AuditEntry, ConsistencyIssue } from '../core/audit.ts'
 import { encodeDir, encodeRegistrySettings } from '../core/panel.ts'
 import { REGISTRY_IDS, normalizeRegistrySettings } from '../core/registry-settings.ts'
@@ -1971,6 +1971,7 @@ function renderAuditSummary(summary: ReturnType<typeof summarizeAudit>, locale: 
       ? `状态计数：warning ${summary.warning}，unverified ${summary.unverified}，quarantined ${summary.quarantined}，manual ${summary.manual}。`
       : `Status counts: warning ${summary.warning}, unverified ${summary.unverified}, quarantined ${summary.quarantined}, manual ${summary.manual}.`,
   ]
+  if (summary.total === 0) lines.push('', emptyLibraryNotice(locale))
   if (summary.uncheckedIds.length > 0) {
     lines.push(locale === 'zh'
       ? `状态未知 ID：${summary.uncheckedIds.join('、')}`
@@ -1996,7 +1997,7 @@ async function runAudit(parsed: ParsedStoreCommand, deps: StoreCommandDeps): Pro
     : renderAuditSummary(summary, parsed.locale)
   return {
     kind: 'success',
-    text: parsed.jsonOutput ? JSON.stringify({ summary, issues, report }) : report,
+    text: parsed.jsonOutput ? JSON.stringify({ summary, issues, report }, null, 2) : report,
   }
 }
 

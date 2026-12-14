@@ -121,6 +121,7 @@ export interface ConsistencyIssue {
   readonly detail: string;
 }
 export declare function citationOrderNotice(locale?: 'zh' | 'en'): string;
+export declare function emptyLibraryNotice(locale?: 'zh' | 'en'): string;
 export declare function summarizeAudit(entries: readonly AuditEntry[]): AuditSummary;
 export declare function checkCitationConsistency(text: string, entries: readonly AuditEntry[], includeUncited?: boolean, locale?: 'zh' | 'en'): ConsistencyIssue[];
 export declare function renderAuditReport(summary: AuditSummary, issues: readonly ConsistencyIssue[], locale?: 'zh' | 'en'): string;
