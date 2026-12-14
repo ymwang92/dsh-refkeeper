@@ -25,11 +25,12 @@
   返回的内容，而不是对话里恰好写了的部分。
 - **生成注解**。捕获后，由当前会话使用的模型为每条写四个字段：摘要、与本书稿的关系、一段原文引证、注意事项。引证如果没在对话里逐字出现，会被丢弃。
 - **导出**。BibTeX、RIS、单独的 CSL-JSON，或两者（即 BibTeX + RIS）。导出范围可以是最近一次捕获、你勾选的条目，或整个文献库。PMID 与 PMCID 会一起写进去。
+- **审计文献库**。只读报告会汇总主库和隔离区，并检查指定文本中的数字引用是否缺失、未引用或格式错误。
 - **说清存到哪里**。捕获完成后，面板会告诉你这次存了多少条、存在工作区的 `refs/refs.json`；下面那个「导出到」是 `.bib`、`.ris` 和 `.json` 的输出目录，不是文献库。
 
 ## MCP server
 
-0.2.0 还提供独立 MCP server，包含六个工具：`ref_extract`、`ref_verify`、`ref_export`、`ref_library_list`、`ref_library_get` 和 `ref_library_save`。它不依赖 DSH，并与 DSH 插件共用提取、核验、导出逻辑和 `refs/` 文献库格式；把两边指向同一文献库目录即可共享条目。
+0.2.0 还提供独立 MCP server，包含八个工具：`ref_extract`、`ref_verify`、`ref_export`、`ref_library_list`、`ref_library_get`、`ref_library_save`、`ref_audit` 和 `ref_consistency`。审计工具均为只读；`ref_audit` 汇总本地文献库，`ref_consistency` 检查调用方提供的文本。它不依赖 DSH，并与 DSH 插件共用提取、核验、导出、审计逻辑和 `refs/` 文献库格式；把两边指向同一文献库目录即可共享条目。
 
 两种传输方式：供本地客户端使用的 **stdio**（`refkeeper-mcp`），以及 **Streamable HTTP**（`refkeeper-mcp-http`）。stdio 是本地客户端的默认选择。启动 HTTP 服务：
 
@@ -141,6 +142,7 @@ gemini mcp add --transport http refkeeper http://127.0.0.1:3001/mcp
 - **Codex / ChatGPT：** 请工作区管理员导入 GitHub 仓库 `https://github.com/ymwang92/dsh-refkeeper`。
 - **WorkBuddy：** `/plugin marketplace add ymwang92/dsh-refkeeper`
 - **Cursor：** 运行 `/add-plugin`，或从 Cursor 的 marketplace 导入此仓库。
+- **GitHub Copilot / VS Code：** 在客户端的插件市场界面添加 GitHub 仓库 `https://github.com/ymwang92/dsh-refkeeper`，然后从它的插件目录安装 `refkeeper`。
 
 这些市场插件会通过 `npx` 从 npm 下载 `dsh-refkeeper`，因此安装前必须先在 npm 发布对应版本。CI 会同时校验市场清单与 npm 包的版本。
 

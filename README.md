@@ -27,11 +27,12 @@ If this plugin saves you time, a star on GitHub helps other people find it. If y
   happened to contain.
 - **Writes annotations.** After a capture, the model already running the session writes four short fields per entry: a summary, why the paper is relevant here, a supporting quote, and caveats. A quote that does not appear in the conversation is dropped.
 - **Exports.** BibTeX, RIS, explicit CSL-JSON, or both (BibTeX + RIS). The export can cover the last capture, the entries you ticked, or the whole library. PMIDs and PMCIDs go into the export as well.
+- **Audits the library.** Read-only reports summarize the main library and quarantine, and check supplied text for missing, uncited, or malformed numeric citations.
 - **Says where the references are stored.** After a capture the panel tells you how many references it stored and that they live in the workspace's `refs/refs.json`. The folder below is where the `.bib`, `.ris` and `.json` export files are written, not where the library is.
 
 ## MCP server
 
-Version 0.2.0 also ships a standalone MCP server with six tools: `ref_extract`, `ref_verify`, `ref_export`, `ref_library_list`, `ref_library_get`, and `ref_library_save`. The server is independent of DSH and shares its extraction, verification, export, and `refs/` library formats; point both clients at the same library directory to share entries.
+Version 0.2.0 also ships a standalone MCP server with eight tools: `ref_extract`, `ref_verify`, `ref_export`, `ref_library_list`, `ref_library_get`, `ref_library_save`, `ref_audit`, and `ref_consistency`. The audit tools are read-only; `ref_audit` summarizes the local library and `ref_consistency` checks caller-supplied text. The server is independent of DSH and shares its extraction, verification, export, audit, and `refs/` library formats; point both clients at the same library directory to share entries.
 
 There are two transports: local **stdio** (`refkeeper-mcp`) and **Streamable HTTP** (`refkeeper-mcp-http`). Stdio is the default for local clients. Start the HTTP server with:
 
@@ -143,6 +144,7 @@ Install the marketplace entry in your client to add the MCP server from this rep
 - **Codex / ChatGPT:** ask a workspace administrator to import the GitHub repository `https://github.com/ymwang92/dsh-refkeeper`.
 - **WorkBuddy:** `/plugin marketplace add ymwang92/dsh-refkeeper`
 - **Cursor:** run `/add-plugin` or import this repository from Cursor’s marketplace.
+- **GitHub Copilot / VS Code:** In the client’s plugin marketplace UI, add the GitHub repository `https://github.com/ymwang92/dsh-refkeeper`, then install `refkeeper` from its plugin catalog.
 
 These marketplace entries use `npx` to download `dsh-refkeeper` from npm, so the matching package version must already be published to npm before installing the plugin. The marketplace and package versions are checked together in CI.
 

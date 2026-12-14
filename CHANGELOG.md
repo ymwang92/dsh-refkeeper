@@ -1,40 +1,62 @@
 # Changelog
 
-## 0.2.0 — 2026-12-09
+## 0.2.0 — 2026-12-16
 
 ### Added
 
-- A host-independent MCP server with six tools and stdio/Streamable HTTP transports, sharing extraction, verification and export logic with the DSH plugin.
+- A host-independent MCP server with eight tools and stdio/Streamable HTTP transports, sharing extraction, verification, export and audit logic with the DSH plugin. The new `ref_audit` and `ref_consistency` tools are read-only.
 - A shared reference library: entries read or written by MCP and DSH live in the same `refs/` directory.
 - The panel and exports now display ISBN, report number, LCCN, OCLC and Open Library ID.
+- A read-only `/refs audit` command and panel report for library status summaries and numeric citation consistency checks.
+- A Zotero search translator at `zotero/Refkeeper.js` for DOI and ISBN lookups through the local Refkeeper HTTP service.
+- An optional Better BibTeX citekey strategy, plus MCP private mode via `REFKEEPER_PRIVATE_MODE=1`.
+- Repository marketplace manifests for Claude Code, Codex/ChatGPT, WorkBuddy, Cursor, GitHub Copilot and VS Code.
+
+### Changed
+
+- Audit reports explain that they cover the whole library, distinguish an empty library from a failed capture, and provide scroll guidance. JSON output is indented while remaining pure JSON; text output remains plain text.
+- Citation numbering is explicitly main library first, then quarantine. Numeric markers and ranges are checked without treating ordinary parenthetical prose or years as citations.
+- Zotero search results use library-compatible title and author normalization and omit duplicate container/publisher values.
 
 ### Fixed
 
+- Parenthetical years and prose no longer produce false missing-citation findings; malformed bracket markers remain reported.
 - Journal-style reference lines (`Author. “Title.” Journal Volume (Year): Pages.`) are now recognized.
 - Small-caps `<scp>` tags and LaTeX escapes in registry titles are cleaned up.
 - Duplicate authors returned by registries are merged.
 - A timeout from one registry no longer vetoes evidence found by other sources.
 - Truncated captures now report how much text was scanned and what was not scanned.
 
-Tests: 38 files / 575 tests.
+Tests: 46 files / 623 tests.
 
 ### 中文
 
 ### 新增
 
-- 新增与宿主无关的 MCP server，提供六个工具和 stdio、Streamable HTTP 两种传输，并与 DSH 插件共用提取、核验和导出逻辑。
+- 新增与宿主无关的 MCP server，提供八个工具和 stdio、Streamable HTTP 两种传输，并与 DSH 插件共用提取、核验、导出和审计逻辑。新增的 `ref_audit` 与 `ref_consistency` 均为只读工具。
 - 新增共享文献库：MCP 与 DSH 插件读写的条目都存放在同一 `refs/` 目录中。
 - 面板和导出现在会显示 ISBN、报告号、LCCN、OCLC 与 Open Library ID。
+- 新增只读 `/refs audit` 命令和面板报告，用于汇总文献库状态并检查数字引用的一致性。
+- 新增 `zotero/Refkeeper.js` 搜索翻译器，可通过本地 Refkeeper HTTP 服务按 DOI 或 ISBN 查找。
+- 新增可选的 Better BibTeX citekey 策略，以及通过 `REFKEEPER_PRIVATE_MODE=1` 开启的 MCP 隐私模式。
+- 仓库提供 Claude Code、Codex/ChatGPT、WorkBuddy、Cursor、GitHub Copilot 和 VS Code 的插件市场清单。
+
+### 变更
+
+- 审计报告会说明检查范围为整个文献库、区分空库与捕获失败，并提示滚动查看。JSON 输出增加缩进但仍为纯 JSON；文本输出保持纯文本。
+- 引用编号顺序明确为主库在前、隔离区在后。数字标记和范围会参与检查，普通括号中的文字或年份不会被当作引用。
+- Zotero 搜索结果采用与文献库一致的题名和作者规范化，并省略重复的容器/出版社信息。
 
 ### 修复
 
+- 普通括号中的年份和文字不再产生错误的缺失引用报告；格式错误的方括号标记仍会报告。
 - 现在可以识别期刊式参考文献行（作者. “题名.” 期刊 卷 (年份): 页码）。
 - 清理注册表题名中的 small-caps `<scp>` 标签和 LaTeX 转义。
 - 合并注册表返回的重复作者。
 - 一个注册表超时不再否决其他来源已经找到的证据。
 - 对话捕获被截断时，现在会说明已扫描的文本量以及未扫描的部分。
 
-测试：38 个文件 / 575 项。
+测试：46 个文件 / 623 项。
 
 ---
 
