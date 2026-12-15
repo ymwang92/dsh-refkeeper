@@ -32,12 +32,12 @@ If this plugin saves you time, a star on GitHub helps other people find it. If y
 
 ## MCP server
 
-Version 0.2.0 also ships a standalone MCP server with eight tools: `ref_extract`, `ref_verify`, `ref_export`, `ref_library_list`, `ref_library_get`, `ref_library_save`, `ref_audit`, and `ref_consistency`. The audit tools are read-only; `ref_audit` summarizes the local library and `ref_consistency` checks caller-supplied text. The server is independent of DSH and shares its extraction, verification, export, audit, and `refs/` library formats; point both clients at the same library directory to share entries.
+Version 0.2.1 also ships a standalone MCP server with eight tools: `ref_extract`, `ref_verify`, `ref_export`, `ref_library_list`, `ref_library_get`, `ref_library_save`, `ref_audit`, and `ref_consistency`. The audit tools are read-only; `ref_audit` summarizes the local library and `ref_consistency` checks caller-supplied text. The server is independent of DSH and shares its extraction, verification, export, audit, and `refs/` library formats; point both clients at the same library directory to share entries.
 
 There are two transports: local **stdio** (`refkeeper-mcp`) and **Streamable HTTP** (`refkeeper-mcp-http`). Stdio is the default for local clients. Start the HTTP server with:
 
 ```sh
-npx -y --package=dsh-refkeeper@0.2.0 refkeeper-mcp-http --host 127.0.0.1 --port 3001
+npx -y --package=dsh-refkeeper@0.2.1 refkeeper-mcp-http --host 127.0.0.1 --port 3001
 ```
 
 It serves `http://127.0.0.1:3001/mcp` by default. The server has no authentication; keep the loopback default. Exposing a non-loopback host makes every MCP tool reachable to clients on that network. Browser-based Claude and ChatGPT clients cannot reach `localhost` and require a public HTTPS endpoint; a hosted endpoint is planned for a future release and is not included here.
@@ -46,7 +46,7 @@ The MCP server and DSH plugin use the same library format. Set `--library <dir>`
 
 ### Client setup
 
-Merge each entry into the client’s existing configuration; do not replace other MCP servers. Local stdio examples use `npx` pinned to 0.2.0.
+Merge each entry into the client’s existing configuration; do not replace other MCP servers. Local stdio examples use `npx` pinned to 0.2.1.
 
 **Claude Desktop** — macOS `~/Library/Application Support/Claude/claude_desktop_config.json` (Windows: `%APPDATA%\Claude\claude_desktop_config.json`):
 
@@ -55,7 +55,7 @@ Merge each entry into the client’s existing configuration; do not replace othe
   "mcpServers": {
     "refkeeper": {
       "command": "npx",
-      "args": ["-y", "--package=dsh-refkeeper@0.2.0", "refkeeper-mcp"]
+      "args": ["-y", "--package=dsh-refkeeper@0.2.1", "refkeeper-mcp"]
     }
   }
 }
@@ -74,7 +74,7 @@ claude mcp add --transport http refkeeper http://127.0.0.1:3001/mcp
   "mcpServers": {
     "refkeeper": {
       "command": "npx",
-      "args": ["-y", "--package=dsh-refkeeper@0.2.0", "refkeeper-mcp"]
+      "args": ["-y", "--package=dsh-refkeeper@0.2.1", "refkeeper-mcp"]
     }
   }
 }
@@ -87,7 +87,7 @@ claude mcp add --transport http refkeeper http://127.0.0.1:3001/mcp
   "mcpServers": {
     "refkeeper": {
       "command": "npx",
-      "args": ["-y", "--package=dsh-refkeeper@0.2.0", "refkeeper-mcp"]
+      "args": ["-y", "--package=dsh-refkeeper@0.2.1", "refkeeper-mcp"]
     }
   }
 }
@@ -98,7 +98,7 @@ claude mcp add --transport http refkeeper http://127.0.0.1:3001/mcp
 ```toml
 [mcp_servers.refkeeper]
 command = "npx"
-args = ["-y", "--package=dsh-refkeeper@0.2.0", "refkeeper-mcp"]
+args = ["-y", "--package=dsh-refkeeper@0.2.1", "refkeeper-mcp"]
 ```
 
 ChatGPT desktop’s custom MCP server UI instead requires a public HTTPS URL such as `https://<public-host>/mcp`; it cannot connect to this loopback server. Claude web has the same HTTPS requirement.
@@ -111,7 +111,7 @@ ChatGPT desktop’s custom MCP server UI instead requires a public HTTPS URL suc
     "refkeeper": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "--package=dsh-refkeeper@0.2.0", "refkeeper-mcp"]
+      "args": ["-y", "--package=dsh-refkeeper@0.2.1", "refkeeper-mcp"]
     }
   }
 }
@@ -130,7 +130,7 @@ gemini mcp add --transport http refkeeper http://127.0.0.1:3001/mcp
   "mcpServers": {
     "refkeeper": {
       "command": "npx",
-      "args": ["-y", "--package=dsh-refkeeper@0.2.0", "refkeeper-mcp"]
+      "args": ["-y", "--package=dsh-refkeeper@0.2.1", "refkeeper-mcp"]
     }
   }
 }
@@ -154,7 +154,7 @@ These marketplace entries use `npx` to download `dsh-refkeeper` from npm, so the
 
 Use the local Refkeeper HTTP service as a Zotero search translator:
 
-1. Start the service with `npx -y --package=dsh-refkeeper@0.2.0 refkeeper-mcp-http`. By default, its MCP endpoint is `http://127.0.0.1:3001/mcp`.
+1. Start the service with `npx -y --package=dsh-refkeeper@0.2.1 refkeeper-mcp-http`. By default, its MCP endpoint is `http://127.0.0.1:3001/mcp`.
 2. Copy [`zotero/Refkeeper.js`](zotero/Refkeeper.js) into Zotero’s translators directory (on macOS: `~/Zotero/translators/`).
 3. In Zotero, choose **New Item → Add Item(s) by Identifier** and enter a DOI or ISBN. Zotero will query the local Refkeeper service and add the matching item.
 

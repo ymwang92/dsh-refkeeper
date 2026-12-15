@@ -1,4 +1,4 @@
-# dsh-refkeeper 0.2.0 Release Notes
+# dsh-refkeeper 0.2.1 Release Notes
 
 - The standalone, host-independent MCP server provides eight tools over local stdio and Streamable HTTP, shares extraction, verification, export, audit and the `refs/` library with the DSH plugin, and supports private mode with `REFKEEPER_PRIVATE_MODE=1`.
 - Registry results fill captured entries with bibliographic metadata, including the full author list, journal or publisher, volume, issue, pages and DOI.
@@ -15,12 +15,12 @@
 ## Install
 
 ```bash
-npm install dsh-refkeeper@0.2.0
+npm install dsh-refkeeper@0.2.1
 ```
 
 See the [full changelog](https://github.com/ymwang92/dsh-refkeeper/blob/main/CHANGELOG.md).
 
-# dsh-refkeeper 0.2.0 发布说明
+# dsh-refkeeper 0.2.1 发布说明
 
 - 独立且不依赖宿主的 MCP server 现提供八个本地 stdio 和 Streamable HTTP 工具，与 DSH 插件共用提取、核验、导出、审计逻辑及 `refs/` 文献库，并支持通过 `REFKEEPER_PRIVATE_MODE=1` 开启隐私模式。
 - 注册表结果会补全捕获条目的文献信息，包括完整作者列表、期刊或出版社、卷、期、页码和 DOI。
@@ -37,7 +37,7 @@ See the [full changelog](https://github.com/ymwang92/dsh-refkeeper/blob/main/CHA
 ## 安装
 
 ```bash
-npm install dsh-refkeeper@0.2.0
+npm install dsh-refkeeper@0.2.1
 ```
 
 完整更新记录见[变更日志](https://github.com/ymwang92/dsh-refkeeper/blob/main/CHANGELOG.md)。
