@@ -4,7 +4,7 @@
 
 ![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg) [![npm](https://img.shields.io/npm/v/dsh-refkeeper.svg)](https://www.npmjs.com/package/dsh-refkeeper) [![Awesome DSH Plugin](https://awesome-dsh-plugin.com/badge.svg)](https://awesome-dsh-plugin.com)
 
-**Two ways to use it:** This repository ships the DSH plugin (`npm install dsh-refkeeper`) and a plugin marketplace that connects its MCP server to Claude Code, Codex, Cursor, Antigravity, VS Code, GitHub Copilot, Gemini CLI, and WorkBuddy.
+**Two ways to use it:** This repository ships both the DSH plugin (`npm install dsh-refkeeper`) and an MCP server you can connect to other AI clients. Claude Code, Codex/ChatGPT, WorkBuddy, Cursor, and GitHub Copilot can install it as a plugin from the repository’s plugin catalog; Antigravity, Gemini CLI, Claude Desktop, and VS Code connect it through an entry in the client’s MCP configuration. Each client’s setup is shown below.
 
 Long research conversations scatter citations across turns, tool results and summaries. dsh-refkeeper extracts references from the conversation you choose, checks their metadata against six scholarly registries and fills each entry with what the registries returned — the full author list, the journal, the volume and pages, the publisher, the DOI — turning them into traceable entries with annotations and BibTeX, RIS and CSL-JSON export. DataCite can search technical report numbers, and Open Library can find book candidates from ISBNs. A lookup hit is not verification: the title, year and first-author checks still apply, and an ISBN without a title remains quarantined. A registry disagreement is kept in quarantine instead of being treated as verified.
 
@@ -40,7 +40,7 @@ There are two transports: local **stdio** (`refkeeper-mcp`) and **Streamable HTT
 npx -y --package=dsh-refkeeper@0.2.0 refkeeper-mcp-http --host 127.0.0.1 --port 3001
 ```
 
-It serves `http://127.0.0.1:3001/mcp` by default. The server has no authentication; keep the loopback default. Exposing a non-loopback host makes every MCP tool reachable to clients on that network. Browser-based Claude and ChatGPT clients cannot reach `localhost` and require a public HTTPS endpoint; a hosted endpoint is planned for 0.2.1, not included here.
+It serves `http://127.0.0.1:3001/mcp` by default. The server has no authentication; keep the loopback default. Exposing a non-loopback host makes every MCP tool reachable to clients on that network. Browser-based Claude and ChatGPT clients cannot reach `localhost` and require a public HTTPS endpoint; a hosted endpoint is planned for a future release and is not included here.
 
 The MCP server and DSH plugin use the same library format. Set `--library <dir>` or `REFKEEPER_LIBRARY_DIR` to share a directory; `--library` takes precedence. The default standalone library is `~/.dsh-refkeeper` (`%USERPROFILE%/.dsh-refkeeper` on Windows). Private mode (`REFKEEPER_PRIVATE_MODE=1`) makes no registry requests; local library reads remain available and saves stay manual/unverified.
 
@@ -144,7 +144,9 @@ Install the marketplace entry in your client to add the MCP server from this rep
 - **Codex / ChatGPT:** ask a workspace administrator to import the GitHub repository `https://github.com/ymwang92/dsh-refkeeper`.
 - **WorkBuddy:** `/plugin marketplace add ymwang92/dsh-refkeeper`
 - **Cursor:** run `/add-plugin` or import this repository from Cursor’s marketplace.
-- **GitHub Copilot / VS Code:** In the client’s plugin marketplace UI, add the GitHub repository `https://github.com/ymwang92/dsh-refkeeper`, then install `refkeeper` from its plugin catalog.
+- **GitHub Copilot:** Add this repository (`https://github.com/ymwang92/dsh-refkeeper`) in the client’s plugin interface, then install `refkeeper`. Copilot reads the repository’s plugin catalog at `.github/plugin/marketplace.json`.
+
+VS Code does not use the plugin catalog; configure it through `.vscode/mcp.json` as shown above.
 
 These marketplace entries use `npx` to download `dsh-refkeeper` from npm, so the matching package version must already be published to npm before installing the plugin. The marketplace and package versions are checked together in CI.
 

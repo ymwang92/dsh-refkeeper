@@ -4,7 +4,7 @@
 
 ![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg) [![npm](https://img.shields.io/npm/v/dsh-refkeeper.svg)](https://www.npmjs.com/package/dsh-refkeeper) [![Awesome DSH Plugin](https://awesome-dsh-plugin.com/badge.svg)](https://awesome-dsh-plugin.com)
 
-**两种用法：** 本仓库同时提供 DSH 插件（`npm install dsh-refkeeper`）和插件市场；插件市场可将 MCP server 接入 Claude Code、Codex、Cursor、Antigravity、VS Code、GitHub Copilot、Gemini CLI 和 WorkBuddy。
+**两种用法：** 本仓库既提供 DSH 插件（`npm install dsh-refkeeper`），也提供一个可以接入其他 AI 客户端的 MCP server。Claude Code、Codex/ChatGPT、WorkBuddy、Cursor 与 GitHub Copilot 可以从仓库的插件目录将其安装为插件；Antigravity、Gemini CLI、Claude Desktop 与 VS Code 则在客户端的 MCP 配置中加入一段配置即可。下面分别列出了每种客户端的写法。
 
 长篇研究对话中的引文常散落在不同轮次、工具结果和摘要里。dsh-refkeeper 会从你选定的对话中提取引用，用六个学术注册表核对元数据，并用注册表返回的信息补全条目——完整作者列表、期刊、卷期页、出版社与 DOI，再整理为可追溯的文献条目并支持注解及 BibTeX、RIS 和 CSL-JSON 导出。报告号可由 DataCite 搜索，ISBN 可由 Open Library 查找图书候选；查询命中不等于核验，仍须通过标题、年份和第一作者三项比对，只有 ISBN 而没有标题的条目仍会进入隔离区。注册表明确不一致的条目也会留在隔离区，不会被当成已核实文献。
 
@@ -20,7 +20,7 @@
 
 - **收集引用**。范围可以是本轮、前 N 轮或整个对话。识别 DOI、arXiv 编号、PMID、PMCID、ISBN、报告号，也识别按 APA、GB/T 7714、IEEE、BibTeX、Vancouver 格式写出的参考文献行。部分历史 arXiv 分类编号（如 `math.GT/0309136`、`cs/0112017`）同样支持。
 - **对照注册表核对**。只有标题匹配、年份相差不超过一年、第一作者匹配，并且至少有一个注册表返回了记录，条目才会被接受。注册表有六个：Crossref、OpenAlex、arXiv、DataCite、PubMed，以及 Open Library。
-- **用注册表返回的信息补全条目。**&#8203; 捕获给你的是题名与第一作者；注册表给你其余的
+- **用注册表返回的信息补全条目。** 捕获给你的是题名与第一作者；注册表给你其余的
   —— 完整作者列表、期刊或出版社、卷、期与页码，以及 DOI。条目里留下的是注册表
   返回的内容，而不是对话里恰好写了的部分。
 - **生成注解**。捕获后，由当前会话使用的模型为每条写四个字段：摘要、与本书稿的关系、一段原文引证、注意事项。引证如果没在对话里逐字出现，会被丢弃。
@@ -38,7 +38,7 @@
 npx -y --package=dsh-refkeeper@0.2.0 refkeeper-mcp-http --host 127.0.0.1 --port 3001
 ```
 
-默认地址为 `http://127.0.0.1:3001/mcp`。服务没有鉴权，请保留回环地址默认值；绑定非回环地址会让该网络中可访问的设备调用全部 MCP 工具。网页版 Claude 和 ChatGPT 无法连接 `localhost`，需要公网 HTTPS 端点；托管端点计划在 0.2.1 提供，本版不包含。
+默认地址为 `http://127.0.0.1:3001/mcp`。服务没有鉴权，请保留回环地址默认值；绑定非回环地址会让该网络中可访问的设备调用全部 MCP 工具。网页版 Claude 和 ChatGPT 无法连接 `localhost`，需要公网 HTTPS 端点；托管端点计划在后续版本提供，本版不包含。
 
 MCP server 与 DSH 插件共用文献库格式。可用 `--library <dir>` 或 `REFKEEPER_LIBRARY_DIR` 指定共享目录；`--library` 优先级更高。独立服务默认文献库为 `~/.dsh-refkeeper`（Windows：`%USERPROFILE%/.dsh-refkeeper`）。隐私模式（`REFKEEPER_PRIVATE_MODE=1`）不会发出注册表请求；本地文献库仍可读取，保存均为手动/未经核验。
 
@@ -142,7 +142,9 @@ gemini mcp add --transport http refkeeper http://127.0.0.1:3001/mcp
 - **Codex / ChatGPT：** 请工作区管理员导入 GitHub 仓库 `https://github.com/ymwang92/dsh-refkeeper`。
 - **WorkBuddy：** `/plugin marketplace add ymwang92/dsh-refkeeper`
 - **Cursor：** 运行 `/add-plugin`，或从 Cursor 的 marketplace 导入此仓库。
-- **GitHub Copilot / VS Code：** 在客户端的插件市场界面添加 GitHub 仓库 `https://github.com/ymwang92/dsh-refkeeper`，然后从它的插件目录安装 `refkeeper`。
+- **GitHub Copilot：** 在客户端的插件界面中添加本仓库（`https://github.com/ymwang92/dsh-refkeeper`），然后安装 `refkeeper`。Copilot 读取的插件目录是仓库中的 `.github/plugin/marketplace.json`。
+
+VS Code 不走插件目录，请按上面的说明通过 `.vscode/mcp.json` 配置。
 
 这些市场插件会通过 `npx` 从 npm 下载 `dsh-refkeeper`，因此安装前必须先在 npm 发布对应版本。CI 会同时校验市场清单与 npm 包的版本。
 
