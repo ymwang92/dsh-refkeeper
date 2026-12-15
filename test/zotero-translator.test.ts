@@ -5,7 +5,7 @@ import type { SourceRecord } from '../src/verify/types.js'
 
 const translatorUrl = new URL('../zotero/Refkeeper.js', import.meta.url)
 const translator = readFileSync(translatorUrl, 'utf8')
-const testCasesMarker = '/* BEGIN TEST CASES */'
+const testCasesMarker = '/** BEGIN TEST CASES **/'
 
 const fixtureSourceRecord: SourceRecord = {
   source: 'crossref',
@@ -24,12 +24,24 @@ const fixtureSourceRecord: SourceRecord = {
 }
 
 describe('Zotero translator test cases', () => {
-  it('ends with a JSON-parseable search fixture matching the API item shape', () => {
-    const markerIndex = translator.lastIndexOf(testCasesMarker)
-    expect(markerIndex).toBeGreaterThanOrEqual(0)
+  it('ends with a search fixture matching the API item shape', () => {
+      const markerIndex = translator.lastIndexOf(testCasesMarker)
+      expect(markerIndex).toBeGreaterThanOrEqual(0)
 
-    const serializedTests = translator.slice(markerIndex + testCasesMarker.length).trim()
-    const testCases: Array<{ type: string; url: string; items: Record<string, unknown>[] }> = JSON.parse(serializedTests)
+      const afterMarker = translator.slice(markerIndex + testCasesMarker.length)
+      const arrayStart = afterMarker.indexOf('[')
+      const arrayEnd = afterMarker.lastIndexOf(']')
+      expect(arrayStart).toBeGreaterThanOrEqual(0)
+      expect(arrayEnd).toBeGreaterThan(arrayStart)
+      const arrayText = afterMarker.slice(arrayStart, arrayEnd + 1)
+      // Zotero's translator fixtures are JavaScript object literals, not JSON:
+      // their lint rules drop the quotes around property names, so JSON.parse
+      // cannot read them. Evaluate the literal instead.
+      const testCases = new Function(`return ${arrayText}`)() as Array<{
+        type: string
+        url: string
+        items: Record<string, unknown>[]
+      }>
 
     expect(testCases).toHaveLength(1)
     expect(testCases[0]).toMatchObject({
