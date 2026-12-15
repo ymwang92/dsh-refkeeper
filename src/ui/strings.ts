@@ -28,6 +28,10 @@ export interface Strings {
   readonly formatBibtex: string
   readonly formatRis: string
   readonly formatCslJson: string
+  readonly formatBbtBibtex: string
+  readonly formatGbt7714: string
+  readonly formatApa: string
+  readonly formatIeee: string
   readonly captureTruncated: string
   readonly batchHeading: string
   readonly batchEmpty: string
@@ -142,6 +146,10 @@ export const EN: Strings = {
   formatBibtex: 'BibTeX',
   formatRis: 'RIS',
   formatCslJson: 'CSL-JSON',
+  formatBbtBibtex: 'Better BibTeX',
+  formatGbt7714: 'GB/T 7714',
+  formatApa: 'APA 7',
+  formatIeee: 'IEEE',
   captureTruncated: 'Scan budget reached: the newest complete messages total {chars} characters; older content was omitted.',
   batchHeading: 'Last capture',
   batchEmpty: 'Nothing captured yet — the export buttons then fall back to the whole library.',
@@ -254,6 +262,10 @@ export const ZH: Strings = {
   formatBibtex: 'BibTeX',
   formatRis: 'RIS',
   formatCslJson: 'CSL-JSON',
+  formatBbtBibtex: 'Better BibTeX 格式',
+  formatGbt7714: 'GB/T 7714',
+  formatApa: 'APA 7',
+  formatIeee: 'IEEE',
   captureTruncated: '已达到扫描上限：保留的最新完整消息合计 {chars} 个字符；更早内容未纳入。',
   batchHeading: '最近一次捕获',
   batchEmpty: '还没有捕获记录；此时导出会退回整库。',

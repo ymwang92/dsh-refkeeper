@@ -287,6 +287,21 @@ export declare function rankCandidates(candidates: readonly Candidate[]): Candid
 export declare function extractCandidates(sources: readonly SourcedText[], options?: {
   readonly includeTools?: boolean;
 }): Candidate[];
+export interface NumberedReference {
+  readonly number: number;
+  readonly ref: StoredReference;
+}
+export type ReferenceStyle = 'gbt-7714' | 'apa' | 'ieee';
+/** Add one-based numbers after the capture-order sort; never mutates the input. */
+export declare function orderReferences(refs: readonly StoredReference[]): NumberedReference[];
+/**
+ * Render one reference in GB/T 7714-2015, APA 7, or IEEE plain-text form.
+ * APA 7 lists up to 20 authors, then the first 19, an ellipsis, and the last;
+ * GB/T and IEEE use the requested first-three-author shortening policy.
+ */
+export declare function renderReference(ref: StoredReference, style: ReferenceStyle, number: number): string;
+/** Render a complete one-entry-per-line reference list, without a final newline. */
+export declare function renderReferenceList(refs: readonly StoredReference[], style: ReferenceStyle): string;
 /**
  * Text normalization shared by extraction, dedupe and (later) verification.
  *
@@ -419,7 +434,7 @@ export declare function renderRisEntry(ref: StoredReference): string;
 export declare function renderRis(refs: readonly StoredReference[]): string;
 /** Render a deterministic CSL-JSON array, preserving input order and Unicode text. */
 export declare function renderCslJson(refs: readonly StoredReference[]): string;
-export type ExportFormat = 'bibtex' | 'bbt-bibtex' | 'ris' | 'csl-json';
+export type ExportFormat = 'bibtex' | 'bbt-bibtex' | 'ris' | 'csl-json' | 'gbt-7714' | 'apa' | 'ieee';
 export declare const EXPORT_EXTENSIONS: Record<ExportFormat, string>;
 export declare function renderExport(format: ExportFormat, refs: readonly StoredReference[], citekeyStrategy?: CitekeyStrategy): string;
 export { ConditionCheck, type LookupOptions, type LookupResult, type QuarantineState, REF_TYPES, ReasonCode, type RefAuthor, type RefType, SOURCE_IDS, SourceId, SourceRecord, type StoreState, type StoredReference, type VerificationClaim, VerificationReport, VerificationStatus, type VerifyOutcome, makeCiteKey, verifyCandidate };

@@ -273,9 +273,9 @@ export function createRefkeeperMcpServer(options: RefkeeperMcpOptions = {}): Mcp
   })
 
   server.registerTool('ref_export', {
-    description: 'Render caller-supplied StoredReference records as BibTeX, RIS, or CSL-JSON. Stateless: does not read or write workspace refs/ files.',
+    description: 'Render caller-supplied StoredReference records as BibTeX, RIS, CSL-JSON, GB/T 7714, APA 7, or IEEE. Stateless: does not read or write workspace refs/ files.',
     inputSchema: z.object({
-      format: z.enum(['bibtex', 'bbt-bibtex', 'ris', 'csl-json']),
+      format: z.enum(['bibtex', 'bbt-bibtex', 'ris', 'csl-json', 'gbt-7714', 'apa', 'ieee']),
       references: z.array(storedReferenceSchema).max(500),
       citekeyStrategy: z.enum(['legacy', 'better-bibtex']).optional(),
     }).strict(),

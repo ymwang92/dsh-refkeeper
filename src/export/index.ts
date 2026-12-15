@@ -3,6 +3,7 @@ import type { CitekeyStrategy } from './citekey.ts'
 import { renderRis } from './ris.ts'
 import { renderCslJson } from './csl-json.ts'
 import { usefulAnnotationText } from '../core/annotation-text.ts'
+import { renderReferenceList } from '../core/reference-list.ts'
 import { stripMarkup } from '../core/text.ts'
 import type { StoredReference } from '../store/types.ts'
 
@@ -10,13 +11,16 @@ export { renderBibtex, makeCiteKey, escapeBibtex } from './bibtex.ts'
 export { renderRis, renderRisEntry } from './ris.ts'
 export { renderCslJson } from './csl-json.ts'
 
-export type ExportFormat = 'bibtex' | 'bbt-bibtex' | 'ris' | 'csl-json'
+export type ExportFormat = 'bibtex' | 'bbt-bibtex' | 'ris' | 'csl-json' | 'gbt-7714' | 'apa' | 'ieee'
 
 export const EXPORT_EXTENSIONS: Record<ExportFormat, string> = {
   bibtex: 'bib',
   'bbt-bibtex': 'bib',
   ris: 'ris',
   'csl-json': 'json',
+  'gbt-7714': 'txt',
+  apa: 'txt',
+  ieee: 'txt',
 }
 
 /**
@@ -85,5 +89,6 @@ export function renderExport(
   if (format === 'bibtex') return renderBibtex(clean, citekeyStrategy)
   if (format === 'bbt-bibtex') return renderBibtex(clean, 'better-bibtex')
   if (format === 'ris') return renderRis(clean)
-  return renderCslJson(clean)
+  if (format === 'csl-json') return renderCslJson(clean)
+  return renderReferenceList(clean, format)
 }

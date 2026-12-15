@@ -31,6 +31,8 @@ const ReactDOM = require('react-dom') as {
 import { BATCH_MARKER, decodeBatch } from './core/batch.ts'
 import type { BatchEntry, CaptureBatch } from './core/batch.ts'
 import { parseAuthorLines } from './ui/authors.ts'
+import { exportFormatFlag, hasExportFormat, hasSelectedReferences, toggleExportFormat } from './ui/export-formats.ts'
+import type { ExportFormatOption, ExportFormatSelection } from './ui/export-formats.ts'
 import { cachedCommandSnapshot, entryReasonForMeta, parseManualSaveResult } from './ui/save-result.ts'
 import type { CommandSnapshotCache, ManualSaveResult } from './ui/save-result.ts'
 import { decodeDir, decodeRegistrySettings } from './core/panel.ts'
@@ -52,15 +54,10 @@ export const inject = ['slots']
 /** Capture windows exposed by `/refs capture`; `turns` is only meaningful for `lastN`. */
 type Scope = 'turn' | 'lastN' | 'all'
 
-interface PanelState {
+interface PanelState extends ExportFormatSelection {
   readonly open: boolean
   readonly scope: Scope
   readonly turns: number
-  /** BibTeX and RIS may be combined; BBT BibTeX is an independent format. */
-  readonly bibtex: boolean
-  readonly ris: boolean
-  readonly bbtBibtex: boolean
-  readonly cslJson: boolean
 }
 
 const INITIAL: PanelState = {
@@ -71,6 +68,9 @@ const INITIAL: PanelState = {
   ris: true,
   bbtBibtex: false,
   cslJson: false,
+  gbt7714: false,
+  apa: false,
+  ieee: false,
 }
 
 let state: PanelState = INITIAL
@@ -1007,21 +1007,8 @@ function captureLine(current: PanelState, save = true): string {
   return `/refs capture --scope=turn${suffix}`
 }
 
-/** Export keeps the last capture as its default scope; ticks narrow it to `--ids`. */
-function formatFlag(current: PanelState): string {
-  if (current.cslJson) return '--format=csl-json'
-  const formats: string[] = []
-  if (current.bibtex && current.ris) formats.push('--format=both')
-  else {
-    if (current.bibtex) formats.push('--format=bibtex')
-    if (current.ris) formats.push('--format=ris')
-  }
-  if (current.bbtBibtex) formats.push('--format=bbt-bibtex')
-  return formats.join(' ')
-}
-
 function exportLine(current: PanelState, extra = ''): string {
-  const parts = [formatFlag(current), extra].filter((part) => part !== '')
+  const parts = [exportFormatFlag(current), extra].filter((part) => part !== '')
   return `/refs export ${parts.join(' ')}`
 }
 
@@ -1313,7 +1300,7 @@ function CapturePanel(props: PanelProps): React.ReactElement | null {
         ),
       )
 
-  const formatOption = (key: 'bibtex' | 'ris' | 'bbtBibtex' | 'cslJson', label: string): React.ReactElement =>
+  const formatOption = (key: ExportFormatOption, label: string): React.ReactElement =>
     React.createElement(
       'label',
       { key, style: { ...ROW_STYLE, gap: '4px', cursor: 'pointer' } },
@@ -1321,12 +1308,7 @@ function CapturePanel(props: PanelProps): React.ReactElement | null {
         type: 'checkbox',
         checked: current[key],
         onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
-          const checked = event.target.checked
-          if (key === 'cslJson') {
-            setState(checked ? { cslJson: true, bibtex: false, ris: false, bbtBibtex: false } : { cslJson: false })
-            return
-          }
-          setState(checked ? { [key]: true, cslJson: false } as Partial<PanelState> : { [key]: false } as Partial<PanelState>)
+          setState(toggleExportFormat(current, key, event.target.checked))
         },
       }),
       label,
@@ -1334,11 +1316,12 @@ function CapturePanel(props: PanelProps): React.ReactElement | null {
 
   // No format means no file, so the export buttons are disabled rather than
   // silently exporting both.
-  const canExport = current.bibtex || current.ris || current.bbtBibtex || current.cslJson
-  const exportStyle = (): React.CSSProperties => ({
+  const canExport = hasExportFormat(current)
+  const canExportSelected = canExport && hasSelectedReferences(pickedIds.length)
+  const exportStyle = (enabled: boolean): React.CSSProperties => ({
     ...BASE_BUTTON,
-    opacity: canExport ? 1 : 0.5,
-    cursor: canExport ? 'pointer' : 'not-allowed',
+    opacity: enabled ? 1 : 0.5,
+    cursor: enabled ? 'pointer' : 'not-allowed',
   })
 
   const scopeOption = (value: Scope, label: string): React.ReactElement =>
@@ -1605,7 +1588,10 @@ function CapturePanel(props: PanelProps): React.ReactElement | null {
             formatOption('bibtex', text.formatBibtex),
             formatOption('ris', text.formatRis),
             formatOption('cslJson', text.formatCslJson),
-            formatOption('bbtBibtex', 'BBT BibTeX'),
+            formatOption('bbtBibtex', text.formatBbtBibtex),
+            formatOption('gbt7714', text.formatGbt7714),
+            formatOption('apa', text.formatApa),
+            formatOption('ieee', text.formatIeee),
           ),
           React.createElement(
             'div',
@@ -1621,12 +1607,12 @@ function CapturePanel(props: PanelProps): React.ReactElement | null {
             ),
             React.createElement(
               'button',
-              { type: 'button', disabled: !canExport, onClick: () => run(exportLine(current, selectionFlag)), style: exportStyle() },
+              { type: 'button', disabled: !canExportSelected, onClick: () => run(exportLine(current, selectionFlag)), style: exportStyle(canExportSelected) },
               text.export,
             ),
             React.createElement(
               'button',
-              { type: 'button', disabled: !canExport, onClick: () => run(exportLine(current, '--all')), style: exportStyle() },
+              { type: 'button', disabled: !canExport, onClick: () => run(exportLine(current, '--all')), style: exportStyle(canExport) },
               text.exportAll,
             ),
             React.createElement(

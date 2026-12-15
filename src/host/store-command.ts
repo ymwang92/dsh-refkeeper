@@ -294,7 +294,7 @@ export function parseStoreCommand(raw: string): ParsedStoreCommand | { readonly 
       out.json = json[1] ?? ''
       continue
     }
-    const format = /^--format=(bibtex|ris|csl-json|bbt-bibtex|both)$/u.exec(token)
+    const format = /^--format=(bibtex|ris|csl-json|bbt-bibtex|gbt-7714|apa|ieee|both)$/u.exec(token)
     if (format) {
       const requestedFormat = format[1] as ExportFormat | 'both'
       if (requestedFormat === 'both') {

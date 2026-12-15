@@ -1,0 +1,79 @@
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+
+import { EXPORT_EXTENSIONS, renderExport } from '../src/export/index.ts'
+import { parseStoreCommand, runStoreCommand } from '../src/host/store-command.ts'
+import { coerceReference, writeStore } from '../src/store/io.ts'
+import { SCHEMA_VERSION } from '../src/store/types.ts'
+import type { StoredReference } from '../src/store/types.ts'
+
+const NOW = '2026-12-15T18:00:00.000Z'
+const listFormats = ['gbt-7714', 'apa', 'ieee'] as const
+
+function reference(): StoredReference {
+  const value = coerceReference(
+    {
+      id: 'doi:10.1234/reference-list-command',
+      type: 'journalArticle',
+      title: 'A reference-list command fixture',
+      authors: [{ family: 'Example', given: 'Ada' }],
+      year: 2024,
+      containerTitle: 'Journal of Tests',
+      volume: '12',
+      issue: '3',
+      pages: '45-52',
+      identifiers: { doi: '10.1234/reference-list-command' },
+      provenance: { capturedAt: NOW },
+      verification: { status: 'manual' },
+      addedAt: NOW,
+      updatedAt: NOW,
+    },
+    NOW,
+  )
+  if (!value) throw new Error('reference-list command fixture did not coerce')
+  return value
+}
+
+describe('reference-list export command integration', () => {
+  let workspace = ''
+
+  beforeEach(async () => {
+    workspace = await mkdtemp(join(tmpdir(), 'refkeeper-reference-list-command-'))
+  })
+
+  afterEach(async () => {
+    if (workspace !== '') await rm(workspace, { recursive: true, force: true })
+    workspace = ''
+  })
+
+  it.each(listFormats)('parses %s as a single text export', (format) => {
+    expect(parseStoreCommand(`export --format=${format}`)).toMatchObject({
+      sub: 'export',
+      format,
+      formats: [format],
+    })
+    expect(EXPORT_EXTENSIONS[format]).toBe('txt')
+  })
+
+  it.each(listFormats)('writes %s output through the host command', async (format) => {
+    const stored = reference()
+    await writeStore(workspace, {
+      schemaVersion: SCHEMA_VERSION,
+      updatedAt: NOW,
+      references: [stored],
+    })
+    const relativePath = `refs/exports/reference-list-${format}.txt`
+
+    const result = await runStoreCommand(
+      `export --format=${format} --out=${relativePath} --all`,
+      { workspace, now: () => NOW },
+    )
+
+    expect(result.kind).toBe('success')
+    expect(result.text).toContain(`reference-list-${format}.txt`)
+    const output = await readFile(join(workspace, relativePath), 'utf8')
+    expect(output).toBe(renderExport(format, [stored]))
+  })
+})
