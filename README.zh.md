@@ -154,6 +154,7 @@ VS Code 不走插件目录，请按上面的说明通过 `.vscode/mcp.json` 配�
 
 1. 运行 `npx -y --package=dsh-refkeeper@0.2.1 refkeeper-mcp-http` 启动服务。默认 MCP 地址为 `http://127.0.0.1:3001/mcp`。
 2. 将 [`zotero/Refkeeper.js`](zotero/Refkeeper.js) 复制到 Zotero 的 translators 目录（macOS：`~/Zotero/translators/`）。
+   该翻译器随 npm 包分发，`npm install dsh-refkeeper` 后它位于 `node_modules/dsh-refkeeper/zotero/Refkeeper.js`。
 3. 在 Zotero 中选择 **新建条目 → 由标识符查找**，输入 DOI 或 ISBN。Zotero 会查询本地 Refkeeper 服务并添加匹配条目。
 
 BibTeX citekey 支持两种策略：

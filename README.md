@@ -156,6 +156,7 @@ Use the local Refkeeper HTTP service as a Zotero search translator:
 
 1. Start the service with `npx -y --package=dsh-refkeeper@0.2.1 refkeeper-mcp-http`. By default, its MCP endpoint is `http://127.0.0.1:3001/mcp`.
 2. Copy [`zotero/Refkeeper.js`](zotero/Refkeeper.js) into Zotero’s translators directory (on macOS: `~/Zotero/translators/`).
+   The translator ships inside the npm package, so `npm install dsh-refkeeper` puts it at `node_modules/dsh-refkeeper/zotero/Refkeeper.js`.
 3. In Zotero, choose **New Item → Add Item(s) by Identifier** and enter a DOI or ISBN. Zotero will query the local Refkeeper service and add the matching item.
 
 BibTeX citekeys support two strategies:
