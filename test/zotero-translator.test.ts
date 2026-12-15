@@ -46,24 +46,26 @@ describe('Zotero translator test cases', () => {
     expect(testCases).toHaveLength(1)
     expect(testCases[0]).toMatchObject({
       type: 'search',
+      input: { DOI: '10.1126/science.1259855' },
       url: 'http://127.0.0.1:3001/zotero/search?doi=10.1126%2Fscience.1259855',
-      items: [
-        {
-          itemType: 'journalArticle',
-          title: 'Trajectories of the Earth System in the Anthropocene',
-          creators: [{ creatorType: 'author', name: 'Steffen, Will' }],
-          date: '2015',
-          volume: '347',
-          issue: '6223',
-          pages: '1259855',
-          publisher: 'American Association for the Advancement of Science',
-          DOI: '10.1126/science.1259855',
-          url: 'https://doi.org/10.1126/science.1259855',
-          publicationTitle: 'Science',
-        },
-      ],
+      items: [],
     })
-    expect(testCases[0]!.items[0]).toEqual(zoteroItem(fixtureSourceRecord))
+    // Zotero's CI runs this search translator without a local Refkeeper
+    // service, so the fixture expects no items. The shape of a real item is
+    // asserted through zoteroItem below instead.
+    expect(zoteroItem(fixtureSourceRecord)).toMatchObject({
+      itemType: 'journalArticle',
+      title: 'Trajectories of the Earth System in the Anthropocene',
+      creators: [{ creatorType: 'author', name: 'Steffen, Will' }],
+      date: '2015',
+      volume: '347',
+      issue: '6223',
+      pages: '1259855',
+      publisher: 'American Association for the Advancement of Science',
+      DOI: '10.1126/science.1259855',
+      url: 'https://doi.org/10.1126/science.1259855',
+      publicationTitle: 'Science',
+    })
   })
 
   it('normalizes and deduplicates creators without repeating a container as publicationTitle', () => {
