@@ -4,13 +4,36 @@
   "label": "dsh-refkeeper",
   "creator": "ymwang92",
   "target": "^https?://(localhost|127\\.0\\.0\\.1):3001/zotero/",
-  "minVersion": "5.0",
+  "minVersion": "5.0.0",
+  "maxVersion": "",
   "priority": 100,
   "inRepository": false,
   "translatorType": 8,
-  "browserSupport": "",
-  "lastUpdated": "2026-12-05 00:00:00"
+  "lastUpdated": "2026-12-15 00:00:00"
 }
+*/
+
+/*
+	***** BEGIN LICENSE BLOCK *****
+
+	Copyright © 2026 ymwang92
+
+	This file is part of Zotero.
+
+	Zotero is free software: you can redistribute it and/or modify
+	it under the terms of the GNU Affero General Public License as published by
+	the Free Software Foundation, either version 3 of the License, or
+	(at your option) any later version.
+
+	Zotero is distributed in the hope that it will be useful,
+	but WITHOUT ANY WARRANTY; without even the implied warranty of
+	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+	GNU Affero General Public License for more details.
+
+	You should have received a copy of the GNU Affero General Public License
+	along with Zotero. If not, see <http://www.gnu.org/licenses/>.
+
+	***** END LICENSE BLOCK *****
 */
 
 // If Refkeeper's default HTTP port changes, update the port in target above.
