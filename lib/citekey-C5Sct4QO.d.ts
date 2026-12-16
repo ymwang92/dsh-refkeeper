@@ -90,10 +90,10 @@ interface QuarantineState {
   readonly updatedAt: string;
   readonly entries: readonly StoredReference[];
 }
-type CitekeyStrategy = 'legacy' | 'better-bibtex';
+type CitekeyStrategy = 'legacy' | 'better-bibtex' | 'unicode';
 /**
  * Generate a stable citekey. The legacy branch intentionally reproduces the
- * original byte-for-byte formula; Better BibTeX is an explicit opt-in strategy.
+ * original byte-for-byte formula; Better BibTeX and Unicode are explicit opt-in strategies.
  */
 declare function makeCiteKey(ref: StoredReference, taken: Set<string>, strategy?: CitekeyStrategy): string;
 export { RefAuthor as a, StoredReference as c, REF_TYPES as i, StoredVerificationStatus as l, makeCiteKey as n, RefType as o, QuarantineState as r, StoreState as s, CitekeyStrategy as t };

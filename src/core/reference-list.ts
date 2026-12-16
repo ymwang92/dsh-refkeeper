@@ -46,6 +46,33 @@ export function orderReferences(refs: readonly StoredReference[]): NumberedRefer
     .map(({ ref }, index) => ({ number: index + 1, ref }))
 }
 
+/** Put cited stable IDs first, then append all other records in capture order. */
+export function orderReferencesByCitations(
+  refs: readonly StoredReference[],
+  citedOrder: readonly string[],
+): NumberedReference[] {
+  const byId = new Map<string, StoredReference>()
+  for (const ref of refs) {
+    if (!byId.has(ref.id)) byId.set(ref.id, ref)
+  }
+
+  const seen = new Set<string>()
+  const ordered: StoredReference[] = []
+  for (const id of citedOrder) {
+    if (seen.has(id)) continue
+    const ref = byId.get(id)
+    if (ref === undefined) continue
+    seen.add(id)
+    ordered.push(ref)
+  }
+  for (const { ref } of orderReferences(refs)) {
+    if (seen.has(ref.id)) continue
+    seen.add(ref.id)
+    ordered.push(ref)
+  }
+  return ordered.map((ref, index) => ({ number: index + 1, ref }))
+}
+
 function initials(given: string, dotted = true): string {
   const value = clean(given)
   if (value === '' || hasCjk(value)) return value

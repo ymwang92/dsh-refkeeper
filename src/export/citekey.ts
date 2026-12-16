@@ -1,9 +1,10 @@
 import type { StoredReference } from '../store/types.ts'
 
-export type CitekeyStrategy = 'legacy' | 'better-bibtex'
+export type CitekeyStrategy = 'legacy' | 'better-bibtex' | 'unicode'
 
 const LEGACY_STOPWORDS = ['the', 'and', 'for', 'with', 'from']
 const BBT_STOPWORDS = new Set(['the', 'and', 'for', 'with', 'from', 'a', 'an'])
+const UNICODE_STOPWORDS = new Set(['the', 'and', 'for', 'with', 'from', 'a', 'an'])
 
 function asciiKeyPart(text: string): string {
   return text
@@ -46,9 +47,50 @@ function betterBibtexBase(ref: StoredReference): string {
   return `${surname}${titleParts.join('')}${year}`
 }
 
+function unicodeKeyPart(text: string): string {
+  return Array.from(text.normalize('NFC'))
+    .filter((character) => /[\p{L}\p{N}]/u.test(character))
+    .join('')
+}
+
+function unicodeCase(text: string): string {
+  let sawCasedLetter = false
+  return Array.from(text).map((character) => {
+    if (!/\p{Cased_Letter}/u.test(character)) return character
+    if (!sawCasedLetter) {
+      sawCasedLetter = true
+      return character.toLocaleUpperCase('en-US')
+    }
+    return character.toLocaleLowerCase('en-US')
+  }).join('')
+}
+
+function unicodeBase(ref: StoredReference): string {
+  const first = ref.authors[0]
+  const family = first ? (first.family?.trim() || first.literal || '') : ''
+  const surname = unicodeKeyPart(family) || 'anon'
+  const year = ref.year !== undefined ? String(ref.year) : 'nd'
+  const word = ref.title
+    .split(/\s+/u)
+    .map((part) => unicodeKeyPart(part))
+    .find((part) => Array.from(part).length > 2 && !UNICODE_STOPWORDS.has(part.toLocaleLowerCase('en-US')))
+  return unicodeCase(`${surname}${year}${word ?? ''}`)
+}
+
+function unicodeCollisionSuffix(index: number): string {
+  let current = index
+  let suffix = ''
+  while (current > 0) {
+    current -= 1
+    suffix = `${String.fromCharCode(97 + (current % 26))}${suffix}`
+    current = Math.floor(current / 26)
+  }
+  return suffix
+}
+
 /**
  * Generate a stable citekey. The legacy branch intentionally reproduces the
- * original byte-for-byte formula; Better BibTeX is an explicit opt-in strategy.
+ * original byte-for-byte formula; Better BibTeX and Unicode are explicit opt-in strategies.
  */
 export function makeCiteKey(
   ref: StoredReference,
@@ -56,12 +98,16 @@ export function makeCiteKey(
   strategy: CitekeyStrategy = 'legacy',
 ): string {
   if (ref.bibtexKey && !taken.has(ref.bibtexKey)) return ref.bibtexKey
-  const base = strategy === 'better-bibtex' ? betterBibtexBase(ref) : legacyBase(ref)
+  const base = strategy === 'better-bibtex'
+    ? betterBibtexBase(ref)
+    : strategy === 'unicode'
+      ? unicodeBase(ref)
+      : legacyBase(ref)
   let key = base
   let suffix = 0
   while (taken.has(key)) {
     suffix += 1
-    key = `${base}${String.fromCharCode(96 + suffix)}`
+    key = `${base}${strategy === 'unicode' ? unicodeCollisionSuffix(suffix) : String.fromCharCode(96 + suffix)}`
   }
   return key
 }

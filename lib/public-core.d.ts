@@ -1,5 +1,5 @@
 import { a as VerifyOutcome, c as ReasonCode, d as SourceRecord, f as VerificationReport, h as RegistryId, i as VerificationClaim, l as SOURCE_IDS, m as RegistryBaseUrls, n as LookupOptions, o as verifyCandidate, p as VerificationStatus, r as LookupResult, s as ConditionCheck, u as SourceId } from "./lookup-kamDa9zc.js";
-import { a as RefAuthor, c as StoredReference, i as REF_TYPES, l as StoredVerificationStatus, n as makeCiteKey, o as RefType, r as QuarantineState, s as StoreState, t as CitekeyStrategy } from "./citekey-gTROllMh.js";
+import { a as RefAuthor, c as StoredReference, i as REF_TYPES, l as StoredVerificationStatus, n as makeCiteKey, o as RefType, r as QuarantineState, s as StoreState, t as CitekeyStrategy } from "./citekey-C5Sct4QO.js";
 /** Optional contact and endpoint overrides for public registry URL construction. */
 export interface ContactOptions {
   readonly mailto?: string | undefined;
@@ -294,6 +294,8 @@ export interface NumberedReference {
 export type ReferenceStyle = 'gbt-7714' | 'apa' | 'ieee';
 /** Add one-based numbers after the capture-order sort; never mutates the input. */
 export declare function orderReferences(refs: readonly StoredReference[]): NumberedReference[];
+/** Put cited stable IDs first, then append all other records in capture order. */
+export declare function orderReferencesByCitations(refs: readonly StoredReference[], citedOrder: readonly string[]): NumberedReference[];
 /**
  * Render one reference in GB/T 7714-2015, APA 7, or IEEE plain-text form.
  * APA 7 lists up to 20 authors, then the first 19, an ellipsis, and the last;
@@ -434,7 +436,12 @@ export declare function renderRisEntry(ref: StoredReference): string;
 export declare function renderRis(refs: readonly StoredReference[]): string;
 /** Render a deterministic CSL-JSON array, preserving input order and Unicode text. */
 export declare function renderCslJson(refs: readonly StoredReference[]): string;
-export type ExportFormat = 'bibtex' | 'bbt-bibtex' | 'ris' | 'csl-json' | 'gbt-7714' | 'apa' | 'ieee';
+/** Render CSL-JSON for Zotero with stable stored IDs and generated citekeys. */
+export declare function renderZoteroCslJson(refs: readonly StoredReference[], citekeyStrategy?: CitekeyStrategy): string;
+type CitationMacroStyle = 'latex' | 'word';
+/** Render one independent citation macro per ordered reference. */
+export declare function renderCitationMacros(ordered: readonly NumberedReference[], style: CitationMacroStyle, citekeyStrategy?: CitekeyStrategy): string;
+export type ExportFormat = 'bibtex' | 'bbt-bibtex' | 'ris' | 'csl-json' | 'zotero-csl' | 'gbt-7714' | 'apa' | 'ieee';
 export declare const EXPORT_EXTENSIONS: Record<ExportFormat, string>;
 export declare function renderExport(format: ExportFormat, refs: readonly StoredReference[], citekeyStrategy?: CitekeyStrategy): string;
-export { ConditionCheck, type LookupOptions, type LookupResult, type QuarantineState, REF_TYPES, ReasonCode, type RefAuthor, type RefType, SOURCE_IDS, SourceId, SourceRecord, type StoreState, type StoredReference, type VerificationClaim, VerificationReport, VerificationStatus, type VerifyOutcome, makeCiteKey, verifyCandidate };
+export { type CitationMacroStyle, ConditionCheck, type LookupOptions, type LookupResult, type QuarantineState, REF_TYPES, ReasonCode, type RefAuthor, type RefType, SOURCE_IDS, SourceId, SourceRecord, type StoreState, type StoredReference, type VerificationClaim, VerificationReport, VerificationStatus, type VerifyOutcome, makeCiteKey, verifyCandidate };

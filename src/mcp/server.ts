@@ -273,17 +273,21 @@ export function createRefkeeperMcpServer(options: RefkeeperMcpOptions = {}): Mcp
   })
 
   server.registerTool('ref_export', {
-    description: 'Render caller-supplied StoredReference records as BibTeX, RIS, CSL-JSON, GB/T 7714, APA 7, or IEEE. Stateless: does not read or write workspace refs/ files.',
+    description: 'Render caller-supplied StoredReference records as BibTeX, RIS, CSL-JSON, Zotero CSL-JSON, GB/T 7714, APA 7, or IEEE. Stateless: does not read or write workspace refs/ files.',
     inputSchema: z.object({
-      format: z.enum(['bibtex', 'bbt-bibtex', 'ris', 'csl-json', 'gbt-7714', 'apa', 'ieee']),
+      format: z.enum(['bibtex', 'bbt-bibtex', 'ris', 'csl-json', 'zotero-csl', 'gbt-7714', 'apa', 'ieee']),
       references: z.array(storedReferenceSchema).max(500),
-      citekeyStrategy: z.enum(['legacy', 'better-bibtex']).optional(),
+      citekeyStrategy: z.enum(['legacy', 'better-bibtex', 'unicode']).optional(),
     }).strict(),
-  }, async ({ format, references, citekeyStrategy }) => textResult({
-    format,
-    count: references.length,
-    output: renderExport(format, references, citekeyStrategy ?? options.defaultCitekeyStrategy ?? 'legacy'),
-  }))
+  }, async ({ format, references, citekeyStrategy }) => {
+    const effectiveCitekeyStrategy = citekeyStrategy
+      ?? (format === 'zotero-csl' ? 'unicode' : options.defaultCitekeyStrategy ?? 'legacy')
+    return textResult({
+      format,
+      count: references.length,
+      output: renderExport(format, references, effectiveCitekeyStrategy),
+    })
+  })
 
   server.registerTool('ref_library_list', {
     description: `List reference summaries from ${libraryDir}/refs/ and ${libraryDir}/refs/quarantine.json. Reads only; a missing library remains uncreated. Filter by stored status or ID prefix.`,

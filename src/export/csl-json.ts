@@ -1,4 +1,5 @@
 import type { RefType, StoredReference } from '../store/types.ts'
+import { makeCiteKey, type CitekeyStrategy } from './citekey.ts'
 
 const CSL_TYPES: Record<RefType, string> = {
   journalArticle: 'article-journal',
@@ -101,8 +102,55 @@ function itemOf(ref: StoredReference, used: Set<string>): Record<string, unknown
   return item
 }
 
+const ZOTERO_FIELDS = [
+  'type',
+  'title',
+  'author',
+  'issued',
+  'container-title',
+  'volume',
+  'issue',
+  'page',
+  'publisher',
+  'publisher-place',
+  'DOI',
+  'URL',
+  'language',
+] as const
+
+function zoteroItemOf(
+  ref: StoredReference,
+  usedIds: Set<string>,
+  usedKeys: Set<string>,
+  citekeyStrategy: CitekeyStrategy,
+): Record<string, unknown> {
+  const mapped = itemOf(ref, usedIds)
+  const citationKey = makeCiteKey(ref, usedKeys, citekeyStrategy)
+  usedKeys.add(citationKey)
+  const item: Record<string, unknown> = {
+    id: ref.id,
+    'citation-key': citationKey,
+  }
+  for (const field of ZOTERO_FIELDS) {
+    const value = mapped[field]
+    if (value === undefined || value === '') continue
+    item[field] = value
+  }
+  return item
+}
+
 /** Render a deterministic CSL-JSON array, preserving input order and Unicode text. */
 export function renderCslJson(refs: readonly StoredReference[]): string {
   const used = new Set<string>()
   return `${JSON.stringify(refs.map((ref) => itemOf(ref, used)), null, 2)}\n`
+}
+
+/** Render CSL-JSON for Zotero with stable stored IDs and generated citekeys. */
+export function renderZoteroCslJson(
+  refs: readonly StoredReference[],
+  citekeyStrategy: CitekeyStrategy = 'unicode',
+): string {
+  const usedIds = new Set<string>()
+  const usedKeys = new Set<string>()
+  return `${JSON.stringify(refs.map((ref) => zoteroItemOf(ref, usedIds, usedKeys, citekeyStrategy)), null, 2)}\n`
 }

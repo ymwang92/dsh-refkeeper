@@ -375,6 +375,55 @@ describe('export facade', () => {
     expect(items[0]?.['note']).toContain('Open Library: OL123M')
   })
 
+  it('renders Zotero CSL with the stored id, Unicode citekey and supported fields only', () => {
+    const book = ref({
+      type: 'book',
+      title: '中文书目 示例',
+      authors: [{ literal: '王五' }, { family: 'Smith', given: 'Jane' }],
+      year: 2025,
+      publisher: '示例出版社',
+      publisherPlace: '北京',
+      url: 'https://example.test/book',
+      language: 'zh',
+      accessed: '2025-01-02',
+      annotation: { summary: 'Must not be exported as an abstract.' },
+      identifiers: {
+        doi: '10.1234/example',
+        isbn: '9780306406157',
+        pmid: '12345',
+        pmcid: 'PMC12345',
+      },
+    })
+
+    const output = renderExport('zotero-csl', [book])
+    const items = JSON.parse(output) as Array<Record<string, unknown>>
+    const item = items[0]
+    expect(output.endsWith('\n')).toBe(true)
+    expect(item).toMatchObject({
+      id: book.id,
+      'citation-key': '王五2025中文书目',
+      type: 'book',
+      title: '中文书目 示例',
+      author: [{ literal: '王五' }, { family: 'Smith', given: 'Jane' }],
+      issued: { 'date-parts': [[2025]] },
+      publisher: '示例出版社',
+      'publisher-place': '北京',
+      DOI: '10.1234/example',
+      URL: 'https://example.test/book',
+      language: 'zh',
+    })
+    expect(Object.keys(item ?? {})).toEqual([
+      'id', 'citation-key', 'type', 'title', 'author', 'issued', 'container-title', 'volume', 'page',
+      'publisher', 'publisher-place', 'DOI', 'URL', 'language',
+    ])
+  })
+
+  it('rejects Unicode citekeys at BibTeX and Better BibTeX boundaries', () => {
+    expect(() => renderExport('bibtex', [ref()], 'unicode')).toThrow('Unicode citekeys are only supported by CSL-JSON and Zotero CSL exports.')
+    expect(() => renderExport('bbt-bibtex', [ref()], 'unicode')).toThrow('Unicode citekeys are only supported by CSL-JSON and Zotero CSL exports.')
+    expect(() => renderBibtex([ref()], 'unicode')).toThrow('Unicode citekeys are only supported by CSL-JSON and Zotero CSL exports.')
+  })
+
   it('keeps the existing BibTeX and RIS facade bytes unchanged', () => {
     const item = ref()
     expect(renderExport('bibtex', [item])).toBe(renderBibtex([item]))

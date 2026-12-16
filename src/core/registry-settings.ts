@@ -9,7 +9,7 @@ export const REGISTRY_IDS = [
 
 export type RegistryId = (typeof REGISTRY_IDS)[number]
 
-export type CitekeyStrategy = 'legacy' | 'better-bibtex'
+export type CitekeyStrategy = 'legacy' | 'better-bibtex' | 'unicode'
 
 export type RegistryBaseUrls = Readonly<Record<RegistryId, string>>
 
@@ -83,8 +83,8 @@ export function normalizeRegistrySettings(input: unknown): NormalizedRegistrySet
 
   const mailto = typeof candidate.mailto === 'string' ? candidate.mailto.trim() : ''
   const privateMode = candidate.privateMode === true
-  const citekeyStrategy: CitekeyStrategy = candidate.citekeyStrategy === 'better-bibtex'
-    ? 'better-bibtex'
+  const citekeyStrategy: CitekeyStrategy = candidate.citekeyStrategy === 'better-bibtex' || candidate.citekeyStrategy === 'unicode'
+    ? candidate.citekeyStrategy
     : 'legacy'
 
   return {

@@ -3,6 +3,7 @@ export interface ExportFormatSelection {
   readonly ris: boolean
   readonly bbtBibtex: boolean
   readonly cslJson: boolean
+  readonly zoteroCsl: boolean
   readonly gbt7714: boolean
   readonly apa: boolean
   readonly ieee: boolean
@@ -18,6 +19,7 @@ export function exportFormatFlag(current: ExportFormatSelection): string {
   if (current.apa) return '--format=apa'
   if (current.ieee) return '--format=ieee'
   if (current.cslJson) return '--format=csl-json'
+  if (current.zoteroCsl) return '--format=zotero-csl'
 
   const formats: string[] = []
   if (current.bibtex && current.ris) formats.push('--format=both')
@@ -37,8 +39,14 @@ export function toggleExportFormat(
 ): Partial<ExportFormatSelection> {
   if (key === 'cslJson') {
     return checked
-      ? { cslJson: true, bibtex: false, ris: false, bbtBibtex: false, gbt7714: false, apa: false, ieee: false }
+      ? { cslJson: true, zoteroCsl: false, bibtex: false, ris: false, bbtBibtex: false, gbt7714: false, apa: false, ieee: false }
       : { cslJson: false }
+  }
+
+  if (key === 'zoteroCsl') {
+    return checked
+      ? { zoteroCsl: true, cslJson: false, bibtex: false, ris: false, bbtBibtex: false, gbt7714: false, apa: false, ieee: false }
+      : { zoteroCsl: false }
   }
 
   if (LIST_STYLES.includes(key)) {
@@ -51,16 +59,17 @@ export function toggleExportFormat(
       ris: false,
       bbtBibtex: false,
       cslJson: false,
+      zoteroCsl: false,
     }
   }
 
   return checked
-    ? { [key]: true, cslJson: false, gbt7714: false, apa: false, ieee: false }
+    ? { [key]: true, cslJson: false, zoteroCsl: false, gbt7714: false, apa: false, ieee: false }
     : { [key]: false }
 }
 
 export function hasExportFormat(current: ExportFormatSelection): boolean {
-  return current.bibtex || current.ris || current.bbtBibtex || current.cslJson || current.gbt7714 || current.apa || current.ieee
+  return current.bibtex || current.ris || current.bbtBibtex || current.cslJson || current.zoteroCsl || current.gbt7714 || current.apa || current.ieee
 }
 
 export function hasSelectedReferences(selectedCount: number): boolean {

@@ -7,6 +7,8 @@ describe('capture panel strings', () => {
     expect(ZH.defaultDirLabel).toBe('导出到')
     expect(EN.capture).toBe('Capture references')
     expect(EN.defaultDirLabel).toBe('Export to')
+    expect(EN.formatZoteroCsl).toBeTruthy()
+    expect(ZH.formatZoteroCsl).toBeTruthy()
 
     for (const strings of [EN, ZH]) {
       const values = Object.values(strings).join('\n')

@@ -7,6 +7,7 @@ const initial: ExportFormatSelection = {
   ris: true,
   bbtBibtex: false,
   cslJson: false,
+  zoteroCsl: false,
   gbt7714: false,
   apa: false,
   ieee: false,
@@ -24,6 +25,7 @@ describe('reference-list panel format selection', () => {
       ris: false,
       bbtBibtex: false,
       cslJson: false,
+      zoteroCsl: false,
       gbt7714: key === 'gbt7714',
       apa: key === 'apa',
       ieee: key === 'ieee',
@@ -48,8 +50,16 @@ describe('reference-list panel format selection', () => {
   it('keeps CSL-JSON exclusive with all reference-list and legacy formats', () => {
     const selectedList = { ...initial, ...toggleExportFormat(initial, 'ieee', true) }
     const next = { ...selectedList, ...toggleExportFormat(selectedList, 'cslJson', true) }
-    expect(next).toMatchObject({ cslJson: true, ieee: false, bibtex: false, ris: false, bbtBibtex: false })
+    expect(next).toMatchObject({ cslJson: true, zoteroCsl: false, ieee: false, bibtex: false, ris: false, bbtBibtex: false })
     expect(exportFormatFlag(next)).toBe('--format=csl-json')
+  })
+
+  it('keeps Zotero CSL exclusive and emits its command flag', () => {
+    const selectedList = { ...initial, ...toggleExportFormat(initial, 'apa', true) }
+    const next = { ...selectedList, ...toggleExportFormat(selectedList, 'zoteroCsl', true) }
+    expect(next).toMatchObject({ zoteroCsl: true, cslJson: false, apa: false, ieee: false, gbt7714: false, bibtex: false, ris: false, bbtBibtex: false })
+    expect(exportFormatFlag(next)).toBe('--format=zotero-csl')
+    expect(hasExportFormat(next)).toBe(true)
   })
 
   it('only enables selected export when at least one reference is selected', () => {

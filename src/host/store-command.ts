@@ -43,7 +43,7 @@ export const STORE_USAGE = [
   '  /refs promote [--ids=<payload>] [--manual --reason=<text>]  reverify and move entries',
   '  /refs remove <id|doi|arxiv>... [--quarantine]      delete specific entries',
   '  /refs remove --all --yes [--quarantine]            empty the table',
-  '  /refs export [--format=bibtex|ris|both] [--out=path] [--include-quarantine]',
+  '  /refs export [--format=bibtex|bbt-bibtex|ris|csl-json|zotero-csl|gbt-7714|apa|ieee|both] [--citekey=legacy|better-bibtex|unicode]',
   '  /refs export [--ids=id,id] [--choose-dir] [--all]  panel tick-box selection',
   '  /refs dir [--set=<base64url(path)>|--clear]         default export folder',
   '  /refs settings [--payload=<base64url(json)>]         registry endpoints/privacy',
@@ -78,6 +78,8 @@ export interface ParsedStoreCommand {
   readonly format: ExportFormat | 'both'
   /** All explicit export formats; empty means use the legacy `format` field. */
   readonly formats: readonly ExportFormat[]
+  /** Explicit citekey strategy for export; omitted strategies use the format default/settings. */
+  readonly citekeyStrategy?: CitekeyStrategy
   readonly out: string
   readonly limit: number
   readonly quarantine: boolean
@@ -294,7 +296,14 @@ export function parseStoreCommand(raw: string): ParsedStoreCommand | { readonly 
       out.json = json[1] ?? ''
       continue
     }
-    const format = /^--format=(bibtex|ris|csl-json|bbt-bibtex|gbt-7714|apa|ieee|both)$/u.exec(token)
+    if (token.startsWith('--citekey=')) {
+      if (sub !== 'export') return { error: '--citekey is valid only for export' }
+      const strategy = /^--citekey=(legacy|better-bibtex|unicode)$/u.exec(token)?.[1]
+      if (strategy === undefined) return { error: '--citekey must be legacy, better-bibtex, or unicode' }
+      out.citekeyStrategy = strategy as CitekeyStrategy
+      continue
+    }
+    const format = /^--format=(bibtex|ris|csl-json|zotero-csl|bbt-bibtex|gbt-7714|apa|ieee|both)$/u.exec(token)
     if (format) {
       const requestedFormat = format[1] as ExportFormat | 'both'
       if (requestedFormat === 'both') {
@@ -998,11 +1007,12 @@ function formatsForExport(options: Pick<ExportOptions, 'format' | 'formats'>): E
       : [options.format]
 }
 
-async function citekeyStrategyForExport(
+function citekeyStrategyForExport(
   options: Pick<ExportOptions, 'citekeyStrategy'>,
-  deps: StoreCommandDeps,
-): Promise<CitekeyStrategy> {
-  return options.citekeyStrategy ?? (await readStoreSettings(deps.workspace)).citekeyStrategy ?? 'legacy'
+  format: ExportFormat,
+  savedStrategy: CitekeyStrategy | undefined,
+): CitekeyStrategy {
+  return options.citekeyStrategy ?? (format === 'zotero-csl' ? 'unicode' : savedStrategy ?? 'legacy')
 }
 
 /**
@@ -1039,7 +1049,6 @@ export async function exportLibrary(
   }
   const now = deps.now?.() ?? new Date().toISOString()
   const settings = await readStoreSettings(deps.workspace)
-  const citekeyStrategy = options.citekeyStrategy ?? settings.citekeyStrategy ?? 'legacy'
   if (parsed.out === '' && deps.fs !== undefined) {
     if (settings.defaultExportDir !== undefined) {
       // The folder chosen in the panel wins over refs/exports/, so both export
@@ -1048,7 +1057,7 @@ export async function exportLibrary(
         {
           format: options.format,
           formats: options.formats,
-          citekeyStrategy,
+          citekeyStrategy: options.citekeyStrategy,
           includeQuarantine: parsed.includeQuarantine,
           all: options.all ?? false,
           ids: options.ids ?? [],
@@ -1099,7 +1108,7 @@ export async function exportLibrary(
             existsSync(insideWorkspace(deps.workspace, candidate)),
           )
     const full = insideWorkspace(deps.workspace, target)
-    const text = renderExport(format, refs, citekeyStrategy)
+    const text = renderExport(format, refs, citekeyStrategyForExport(options, format, settings.citekeyStrategy))
     await writeFileAtomic(full, text)
     written.push(`${full} (${String(Buffer.byteLength(text, 'utf8'))} B)`)
   }
@@ -1130,7 +1139,7 @@ async function exportToChosenDirectory(
 
   const signal = deps.signal ?? new AbortController().signal
   const now = deps.now?.() ?? new Date().toISOString()
-  const citekeyStrategy = await citekeyStrategyForExport(options, deps)
+  const settings = await readStoreSettings(deps.workspace)
   const scope = await resolveExportScope(
     deps.workspace,
     options.includeQuarantine ?? false,
@@ -1197,7 +1206,7 @@ async function exportToChosenDirectory(
     const stem = `refs-${stamp(now)}`
     for (const format of formats) {
       const extension = EXPORT_EXTENSIONS[format]
-      const content = renderExport(format, refs, citekeyStrategy)
+      const content = renderExport(format, refs, citekeyStrategyForExport(options, format, settings.citekeyStrategy))
       let written_ = ''
       // Two exports inside the same minute produce the same file name, and the
       // sandbox refuses to replace a file it was not asked to overwrite. Retry
@@ -2140,6 +2149,7 @@ export async function runStoreCommand(
           {
             format: parsed.format,
             formats: parsed.formats,
+            citekeyStrategy: parsed.citekeyStrategy,
             includeQuarantine: parsed.includeQuarantine,
             all: parsed.all,
             ids: parsed.ids,
@@ -2151,6 +2161,7 @@ export async function runStoreCommand(
         {
           format: parsed.format,
           formats: parsed.formats,
+          citekeyStrategy: parsed.citekeyStrategy,
           out: parsed.out,
           includeQuarantine: parsed.includeQuarantine,
           all: parsed.all,

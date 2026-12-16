@@ -28,6 +28,7 @@ export interface Strings {
   readonly formatBibtex: string
   readonly formatRis: string
   readonly formatCslJson: string
+  readonly formatZoteroCsl: string
   readonly formatBbtBibtex: string
   readonly formatGbt7714: string
   readonly formatApa: string
@@ -146,6 +147,7 @@ export const EN: Strings = {
   formatBibtex: 'BibTeX',
   formatRis: 'RIS',
   formatCslJson: 'CSL-JSON',
+  formatZoteroCsl: 'Zotero CSL-JSON',
   formatBbtBibtex: 'Better BibTeX',
   formatGbt7714: 'GB/T 7714',
   formatApa: 'APA 7',
@@ -262,6 +264,7 @@ export const ZH: Strings = {
   formatBibtex: 'BibTeX',
   formatRis: 'RIS',
   formatCslJson: 'CSL-JSON',
+  formatZoteroCsl: 'Zotero CSL-JSON',
   formatBbtBibtex: 'Better BibTeX 格式',
   formatGbt7714: 'GB/T 7714',
   formatApa: 'APA 7',

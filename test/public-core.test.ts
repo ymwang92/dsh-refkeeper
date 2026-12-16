@@ -122,6 +122,9 @@ describe('public pure-core entry', () => {
     )
     expect(publicCore.renderBibtex([])).toBe(renderBibtexInternal([]))
     expect(publicCore.renderRis([])).toBe(renderRisInternal([]))
+    expect(publicCore.orderReferencesByCitations).toBeTypeOf('function')
+    expect(publicCore.renderCitationMacros([], 'latex')).toBe('')
+    expect(publicCore.renderZoteroCslJson([])).toBe('[]\n')
   })
 
   it('resolves the package subpath to the generated public entry', () => {

@@ -155,10 +155,17 @@ describe('registry settings', () => {
 })
 
 describe('CSL-JSON export format', () => {
-  it('accepts CSL-JSON and Better BibTeX without changing the legacy both default', () => {
+  it('accepts CSL-JSON, Zotero CSL and citekey strategy without changing the legacy both default', () => {
     expect(parseStoreCommand('export')).toMatchObject({ sub: 'export', format: 'both', formats: [] })
     expect(parseStoreCommand('export --format=both')).toMatchObject({ sub: 'export', format: 'both', formats: [] })
     expect(parseStoreCommand('export --format=csl-json')).toMatchObject({ sub: 'export', format: 'csl-json', formats: ['csl-json'] })
+    expect(parseStoreCommand('export --format=zotero-csl --citekey=unicode')).toMatchObject({
+      sub: 'export', format: 'zotero-csl', formats: ['zotero-csl'], citekeyStrategy: 'unicode',
+    })
+    expect(parseStoreCommand('export --citekey=invalid')).toMatchObject({
+      error: '--citekey must be legacy, better-bibtex, or unicode',
+    })
+    expect(parseStoreCommand('list --citekey=unicode')).toMatchObject({ error: '--citekey is valid only for export' })
     expect(parseStoreCommand('export --format=bbt-bibtex')).toMatchObject({ format: 'bbt-bibtex', formats: ['bbt-bibtex'] })
     expect(parseStoreCommand('export --format=bibtex --format=bbt-bibtex')).toMatchObject({
       format: 'bibtex',
@@ -237,6 +244,38 @@ describe('CSL-JSON export format', () => {
     const items = JSON.parse(content) as Array<Record<string, unknown>>
     expect(items).toHaveLength(1)
     expect(items[0]).toMatchObject({ type: 'article-journal', title: 'A verified CSL export fixture' })
+  })
+
+  it('defaults Zotero CSL to Unicode keys and honors an explicit citekey strategy', async () => {
+    const { encodeFlag } = await import('../src/ui/payload.ts')
+    const settingsPayload = encodeFlag('payload', { citekeyStrategy: 'better-bibtex' })
+    const settingsResult = await runStoreCommand(`settings ${settingsPayload}`, { workspace, now: () => NOW })
+    expect(settingsResult.kind).toBe('success')
+
+    const verified = coerceReference({
+      title: 'MCP Export Smoke',
+      type: 'journalArticle',
+      authors: [{ family: 'Example', given: 'A.' }],
+      year: 2024,
+      verification: { status: 'verified', checkedAt: NOW, passed: 3 },
+    }, NOW)
+    if (!verified) throw new Error('fixture did not coerce')
+    await seedStore([verified])
+
+    const defaultResult = await runStoreCommand('export --format=zotero-csl --all', { workspace, now: () => NOW })
+    expect(defaultResult.kind).toBe('success')
+    const outputDir = join(workspace, 'refs', 'exports')
+    const defaultFile = (await readdir(outputDir)).find((file) => file.endsWith('.json'))
+    const defaultItems = JSON.parse(await readFile(join(outputDir, defaultFile ?? ''), 'utf8')) as Array<Record<string, unknown>>
+    expect(defaultItems[0]).toMatchObject({ id: verified.id, 'citation-key': 'Example2024mcp' })
+
+    const explicitResult = await runStoreCommand('export --format=zotero-csl --citekey=legacy --out=refs/exports/zotero-legacy.json --all', {
+      workspace,
+      now: () => NOW,
+    })
+    expect(explicitResult.kind).toBe('success')
+    const explicitItems = JSON.parse(await readFile(join(workspace, 'refs/exports/zotero-legacy.json'), 'utf8')) as Array<Record<string, unknown>>
+    expect(explicitItems[0]?.['citation-key']).toBe('example2024mcp')
   })
 })
 

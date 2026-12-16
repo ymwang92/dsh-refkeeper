@@ -115,6 +115,9 @@ export function renderBibtexEntry(
   taken: Set<string>,
   strategy: CitekeyStrategy = 'legacy',
 ): string {
+  if (strategy === 'unicode') {
+    throw new Error('Unicode citekeys are only supported by CSL-JSON and Zotero CSL exports.')
+  }
   const key = makeCiteKey(ref, taken, strategy)
   taken.add(key)
   const fields = bibtexFields(ref)
@@ -127,6 +130,9 @@ export function renderBibtex(
   refs: readonly StoredReference[],
   strategy: CitekeyStrategy = 'legacy',
 ): string {
+  if (strategy === 'unicode') {
+    throw new Error('Unicode citekeys are only supported by CSL-JSON and Zotero CSL exports.')
+  }
   const sorted = [...refs].sort((a, b) => {
     const left = `${bibtexAuthor(a.authors[0] ?? {})}|${String(a.year ?? 0)}|${a.title}`
     const right = `${bibtexAuthor(b.authors[0] ?? {})}|${String(b.year ?? 0)}|${b.title}`
