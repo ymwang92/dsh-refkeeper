@@ -50,8 +50,91 @@ describe('reference-list rendering', () => {
     })
 
     expect(renderReference(entry, 'gbt-7714', 7)).toBe(
-      '[7] A, O., B, T., C, T. 等. A reference title[J]. Journal of Examples, 2024, 12(3): 45–60; London: Example Press. DOI: 10.1234/example.',
+      '[7] A O, B T, C T, 等. A reference title[J]. Journal of Examples, 2024, 12(3): 45–60; London: Example Press. DOI: 10.1234/example.',
     )
+  })
+
+  it('uses one terminal period for Smith, John in all styles', () => {
+    const entry = ref({
+      title: 'A Study of Things',
+      containerTitle: 'Nature',
+      authors: [{ family: 'Smith', given: 'John' }],
+    })
+    const gbt = renderReference(entry, 'gbt-7714', 3)
+    const apa = renderReference(entry, 'apa', 3)
+    const ieee = renderReference(entry, 'ieee', 3)
+
+    for (const output of [gbt, apa, ieee]) expect(output).not.toContain('..')
+    expect(apa).toContain('Smith, J.')
+  })
+
+  it('keeps a Chinese family name without appending a given-name fragment', () => {
+    const entry = ref({
+      title: '中文题名',
+      containerTitle: undefined,
+      volume: undefined,
+      issue: undefined,
+      pages: undefined,
+      authors: [{ family: '张三', given: '三' }],
+      publisher: undefined,
+      publisherPlace: undefined,
+      identifiers: {},
+      url: undefined,
+    })
+
+    for (const style of ['gbt-7714', 'apa', 'ieee'] as const) {
+      const output = renderReference(entry, style, 1)
+      expect(output).toContain('张三')
+      expect(output).toContain('中文题名')
+      expect(output).not.toContain('张三三')
+      expect(output).not.toMatch(/[A-Za-z]{2,}/u)
+    }
+  })
+
+  it('formats GB/T 7714 names with uppercase surnames and dotless initials', () => {
+    const entry = ref({
+      authors: [
+        { family: 'Nippgen', given: 'F.' },
+        { family: 'McGlynn', given: 'B. L.' },
+        { family: 'Emanuel', given: 'R. E.' },
+        { family: 'Vose', given: 'J. M.' },
+      ],
+    })
+
+    expect(renderReference(entry, 'gbt-7714', 3)).toContain('NIPPGEN F, MCGLYNN BL, EMANUEL RE, 等.')
+  })
+
+  it('uses dotted IEEE initials and a comma before et al. for four authors', () => {
+    const entry = ref({
+      title: 'A Study of Things',
+      authors: [
+        { family: 'Nippgen', given: 'F.' },
+        { family: 'McGlynn', given: 'B. L.' },
+        { family: 'Emanuel', given: 'R. E.' },
+        { family: 'Vose', given: 'J. M.' },
+      ],
+    })
+    const output = renderReference(entry, 'ieee', 3)
+    const authorList = output.slice(output.indexOf('] ') + 2, output.indexOf(', "'))
+
+    expect(authorList).toBe('F. Nippgen, B. L. McGlynn, R. E. Emanuel, et al.')
+    expect(authorList.endsWith('et al.')).toBe(true)
+  })
+
+  it('omits absent year and journal details without null, undefined, or empty parentheses', () => {
+    const entry = ref({
+      year: undefined,
+      containerTitle: undefined,
+      volume: undefined,
+      issue: undefined,
+      pages: undefined,
+      identifiers: {},
+      url: undefined,
+    })
+
+    for (const style of ['gbt-7714', 'apa', 'ieee'] as const) {
+      expect(renderReference(entry, style, 1)).not.toMatch(/\b(?:null|undefined)\b|\(\)/u)
+    }
   })
 
   it('renders APA 7 authors, date, source, and DOI URL', () => {
@@ -130,7 +213,7 @@ describe('reference-list rendering', () => {
       expect(output).not.toContain('https://example.test/ignored')
       expect(output).toContain('10.1234/present')
     }
-    expect(gbt).toBe('[1] Example, A. Title only[J]. DOI: 10.1234/present.')
+    expect(gbt).toBe('[1] EXAMPLE A. Title only[J]. DOI: 10.1234/present.')
   })
 
   it('preserves valid URL punctuation in every style when there is no DOI', () => {

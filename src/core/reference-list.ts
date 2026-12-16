@@ -46,7 +46,7 @@ export function orderReferences(refs: readonly StoredReference[]): NumberedRefer
     .map(({ ref }, index) => ({ number: index + 1, ref }))
 }
 
-function initials(given: string): string {
+function initials(given: string, dotted = true): string {
   const value = clean(given)
   if (value === '' || hasCjk(value)) return value
 
@@ -58,13 +58,17 @@ function initials(given: string): string {
         .map((piece) => {
           const first = piece.match(/[\p{L}\p{N}]/u)?.[0]
           if (first === undefined) return piece
-          return `${first.toLocaleUpperCase()}${/\.$/u.test(piece) ? '' : '.'}`
+          return `${first.toLocaleUpperCase()}${dotted ? '.' : ''}`
         })
         .join('-')
     })
     .join(' ')
 }
 
+/**
+ * GB/T 7714 uppercases family names and uses dotless initials; APA and IEEE
+ * preserve family-name casing and use dotted initials. Chinese names stay literal.
+ */
 function authorName(author: RefAuthor, style: ReferenceStyle): string {
   const literal = clean(author.literal)
   if (literal !== '') return literal
@@ -72,7 +76,13 @@ function authorName(author: RefAuthor, style: ReferenceStyle): string {
   const family = clean(author.family)
   const given = clean(author.given)
   if (family === '' && given === '') return ''
-  if (hasCjk(`${family}${given}`)) return `${family}${given}`
+  if (hasCjk(`${family}${given}`)) return family || given
+
+  if (style === 'gbt-7714') {
+    const familyUpper = family.toLocaleUpperCase()
+    const givenInitials = initials(given, false).replace(/\s+/gu, '')
+    return [familyUpper, givenInitials].filter(Boolean).join(' ')
+  }
 
   const givenInitials = initials(given)
   if (style === 'apa') {
@@ -100,11 +110,16 @@ function ieeeAuthors(names: readonly string[]): string {
   return `${names[0]}, ${names[1]}, and ${names[2]}`
 }
 
+function withFinalPeriod(value: string): string {
+  const trimmed = value.trimEnd()
+  return trimmed.endsWith('.') ? trimmed : `${trimmed}.`
+}
+
 function formattedAuthors(ref: StoredReference, style: ReferenceStyle): string {
   const names = ref.authors.map((author) => authorName(author, style)).filter(Boolean)
   if (style === 'apa') return apaAuthors(names)
   if (style === 'ieee') return ieeeAuthors(names)
-  if (names.length > 3) return `${names.slice(0, 3).join(', ')} 等`
+  if (names.length > 3) return `${names.slice(0, 3).join(', ')}, 等`
   return names.join(', ')
 }
 
@@ -143,7 +158,7 @@ function gbtMetadata(ref: StoredReference): string {
 function renderGbt(ref: StoredReference, number: number): string {
   const authors = formattedAuthors(ref, 'gbt-7714')
   const title = clean(ref.title)
-  const head = `[${number}] ${authors === '' ? '' : `${authors}. `}${title}[${GB_T_TYPE[ref.type]}].`
+  const head = `[${number}] ${authors === '' ? '' : `${withFinalPeriod(authors)} `}${title}[${GB_T_TYPE[ref.type]}].`
   const metadata = gbtMetadata(ref)
   const identifier = doi(ref)
   const url = identifier === '' ? cleanUnescaped(ref.url) : ''
@@ -165,7 +180,7 @@ function renderApa(ref: StoredReference): string {
   const url = identifier === '' ? cleanUnescaped(ref.url) : ''
   const parts: string[] = []
   if (authors !== '') {
-    parts.push(`${authors}.`)
+    parts.push(withFinalPeriod(authors))
     if (year !== '') parts.push(`${year}.`)
     if (title !== '') parts.push(`${title}.`)
   } else {
@@ -198,7 +213,7 @@ function renderIeee(ref: StoredReference, number: number): string {
   const identifier = doi(ref)
   const url = identifier === '' ? cleanUnescaped(ref.url) : ''
   let output = [head, ...metadata].filter(Boolean).join(', ')
-  if (output !== '') output += '.'
+  if (output !== '') output = withFinalPeriod(output)
   if (identifier !== '') output += `${output === '' ? '' : ' '}doi: ${identifier}.`
   else if (url !== '') output += `${output === '' ? '' : ' '}URL: ${url}`
   return output
