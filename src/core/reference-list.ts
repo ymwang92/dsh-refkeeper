@@ -98,18 +98,34 @@ function initials(given: string, dotted = true): string {
  */
 function authorName(author: RefAuthor, style: ReferenceStyle): string {
   const literal = clean(author.literal)
+  // `literal` denotes an organization or an indivisible name; do not guess a
+  // Western family/given split. Structured personal names use family as surname.
   if (literal !== '') return literal
 
   const family = clean(author.family)
   const given = clean(author.given)
   if (family === '' && given === '') return ''
-  if (hasCjk(`${family}${given}`)) return family || given
 
   if (style === 'gbt-7714') {
+    if (hasCjk(`${family}${given}`)) {
+      // CJK names are ambiguous when family and given overlap. Preserve the full
+      // name: concatenate distinct parts, but prefer the part that already
+      // contains the other (for example family="张三", given="三").
+      if (family === '') return given
+      if (given === '' || family.includes(given)) return family
+      if (given.includes(family)) return given
+      return `${family}${given}`
+    }
+
+    // Structured fields are authoritative: family is the surname and given
+    // supplies initials (given="Jinqing", family="Li" → "LI J"). Do not
+    // re-split ambiguous multiword family values; literal names stay intact.
     const familyUpper = family.toLocaleUpperCase()
-    const givenInitials = initials(given, false).replace(/\s+/gu, '')
+    const givenInitials = initials(given, false)
     return [familyUpper, givenInitials].filter(Boolean).join(' ')
   }
+
+  if (hasCjk(`${family}${given}`)) return family || given
 
   const givenInitials = initials(given)
   if (style === 'apa') {
@@ -139,7 +155,7 @@ function ieeeAuthors(names: readonly string[]): string {
 
 function withFinalPeriod(value: string): string {
   const trimmed = value.trimEnd()
-  return trimmed.endsWith('.') ? trimmed : `${trimmed}.`
+  return `${trimmed.replace(/\.+$/u, '')}.`
 }
 
 function formattedAuthors(ref: StoredReference, style: ReferenceStyle): string {
@@ -169,6 +185,7 @@ function volumeIssue(ref: StoredReference): string {
 
 function gbtMetadata(ref: StoredReference): string {
   const year = ref.year === undefined ? '' : String(ref.year)
+  // Place is optional; joining only present values prevents a dangling colon.
   const publisher = [clean(ref.publisherPlace), clean(ref.publisher)].filter(Boolean).join(': ')
   if (ref.type === 'book' || ref.type === 'report' || ref.type === 'thesis') {
     return [publisher, year].filter(Boolean).join(', ')
@@ -189,7 +206,7 @@ function renderGbt(ref: StoredReference, number: number): string {
   const metadata = gbtMetadata(ref)
   const identifier = doi(ref)
   const url = identifier === '' ? cleanUnescaped(ref.url) : ''
-  return `${head}${metadata === '' ? '' : ` ${metadata}.`}${identifier === '' && url === '' ? '' : ` ${identifier === '' ? url : `DOI: ${identifier}`}.`}`
+  return `${head}${metadata === '' ? '' : ` ${withFinalPeriod(metadata)}`}${identifier === '' && url === '' ? '' : ` ${withFinalPeriod(identifier === '' ? url : `DOI: ${identifier}`)}`}`
 }
 
 function apaMetadata(ref: StoredReference): string {

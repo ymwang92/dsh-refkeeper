@@ -69,6 +69,7 @@ describe('existing export byte compatibility', () => {
     { format: 'bibtex', bytes: 367, sha256: '476aa462ce9366cf2f8b4fc03c4d1408de22e1a08b0da0f69e8e13ab12411630' },
     { format: 'ris', bytes: 257, sha256: '5a2eb0d901cba8d7e0f264285ded58e23cd26abd1908154e658226f9bcde9ae0' },
     { format: 'csl-json', bytes: 513, sha256: 'c030b31e289deab8936faacbf66febacea6704205b1a4e06e83771d17c443e82' },
+    { format: 'zotero-csl', bytes: 524, sha256: 'efdedb855324dc50d36d9a8e6a3493810b08380df8a868f67e78905f5d4f7148' },
     { format: 'bbt-bibtex', bytes: 368, sha256: '6882df80813c3be5476c71ca8292c6ab8d41d9d52d9786189b034c23231e9df0' },
     { format: 'gbt-7714', bytes: 126, sha256: '8f37103ac7b6384317862c96f67ce217eb675d0661dac71c90596e1a95f23b7f' },
     { format: 'apa', bytes: 112, sha256: 'b76e51a0a96f2a298b39dcfd335704899c7e5945c4efcc05beb7bb1c0fcda4c9' },

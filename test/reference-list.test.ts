@@ -68,6 +68,27 @@ describe('reference-list rendering', () => {
     expect(apa).toContain('Smith, J.')
   })
 
+  it('does not duplicate terminal periods across GB/T author, metadata, and DOI segments', () => {
+    const entry = ref({
+      type: 'book',
+      title: 'A paper',
+      containerTitle: undefined,
+      authors: [{ literal: 'Wang, Y..' }],
+      year: undefined,
+      volume: undefined,
+      issue: undefined,
+      pages: undefined,
+      publisher: 'Example Press.',
+      publisherPlace: 'London',
+      identifiers: { doi: '10.1234/example.' },
+      url: undefined,
+    })
+    const output = renderReference(entry, 'gbt-7714', 1)
+
+    expect(output).toBe('[1] Wang, Y. A paper[M]. London: Example Press. DOI: 10.1234/example.')
+    expect(output).not.toContain('..')
+  })
+
   it('keeps a Chinese family name without appending a given-name fragment', () => {
     const entry = ref({
       title: '中文题名',
@@ -101,7 +122,59 @@ describe('reference-list rendering', () => {
       ],
     })
 
-    expect(renderReference(entry, 'gbt-7714', 3)).toContain('NIPPGEN F, MCGLYNN BL, EMANUEL RE, 等.')
+    expect(renderReference(entry, 'gbt-7714', 3)).toContain('NIPPGEN F, MCGLYNN B L, EMANUEL R E, 等.')
+  })
+
+  it('uses family as the Western surname and spaces initials for every given name', () => {
+    const entry = ref({
+      authors: [
+        { family: 'Li', given: 'Jinqing' },
+        { family: 'McGlynn', given: 'Brian Lee' },
+      ],
+    })
+
+    expect(renderReference(entry, 'gbt-7714', 1)).toContain('LI J, MCGLYNN B L')
+  })
+
+  it('preserves and joins separate Chinese family and given names in GB/T', () => {
+    const entry = ref({
+      title: '中文题名',
+      containerTitle: undefined,
+      authors: [{ family: '张', given: '伟' }],
+      year: undefined,
+      volume: undefined,
+      issue: undefined,
+      pages: undefined,
+      publisher: undefined,
+      publisherPlace: undefined,
+      identifiers: {},
+      url: undefined,
+    })
+    const output = renderReference(entry, 'gbt-7714', 1)
+
+    expect(output).toContain('[1] 张伟. 中文题名[J]')
+    expect(output).not.toMatch(/[A-Za-z]{2,}/u)
+  })
+
+  it('includes a book publisher place before the publisher and year, but omits the colon without a place', () => {
+    const book = ref({
+      type: 'book',
+      title: 'A book',
+      containerTitle: undefined,
+      authors: [],
+      year: 2024,
+      volume: undefined,
+      issue: undefined,
+      pages: undefined,
+      publisher: 'Example Press',
+      publisherPlace: 'London',
+      identifiers: {},
+    })
+
+    expect(renderReference(book, 'gbt-7714', 1)).toBe('[1] A book[M]. London: Example Press, 2024.')
+    expect(renderReference({ ...book, publisherPlace: undefined }, 'gbt-7714', 1)).toBe(
+      '[1] A book[M]. Example Press, 2024.',
+    )
   })
 
   it('uses dotted IEEE initials and a comma before et al. for four authors', () => {
