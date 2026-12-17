@@ -7,7 +7,7 @@ export type CitationMacroStyle = 'latex' | 'word'
 export function renderCitationMacros(
   ordered: readonly NumberedReference[],
   style: CitationMacroStyle,
-  citekeyStrategy: CitekeyStrategy = 'legacy',
+  citekeyStrategy: CitekeyStrategy = 'unicode',
 ): string {
   const taken = new Set<string>()
   return ordered.map(({ ref }) => {

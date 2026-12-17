@@ -48,11 +48,11 @@ describe('citation macros', () => {
   ]
 
   it('renders one independent LaTeX cite macro per item', () => {
-    expect(renderCitationMacros(ordered, 'latex')).toBe('\\cite{smith2024study}\n\\cite{jones2023another}')
+    expect(renderCitationMacros(ordered, 'latex', 'legacy')).toBe('\\cite{smith2024study}\n\\cite{jones2023another}')
   })
 
   it('renders one independent Word cite macro per item', () => {
-    expect(renderCitationMacros(ordered, 'word')).toBe('{ \\cite{smith2024study} }\n{ \\cite{jones2023another} }')
+    expect(renderCitationMacros(ordered, 'word', 'legacy')).toBe('{ \\cite{smith2024study} }\n{ \\cite{jones2023another} }')
   })
 
   it('uses the selected Unicode key strategy', () => {
