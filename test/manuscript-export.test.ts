@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { renderExport } from '../src/export/index.ts'
 import { parseStoreCommand } from '../src/host/store-command.ts'
 import { exportFormatFlag } from '../src/ui/export-formats.ts'
+import type { ExportFormatSelection } from '../src/ui/export-formats.ts'
 import type { StoredReference } from '../src/store/types.ts'
 
 const NOW = '2026-12-18T10:00:00.000Z'
@@ -161,11 +162,11 @@ describe('citation text plumbing', () => {
     expect('error' in parsed).toBe(true)
   })
 
-  it('keeps the citation macros alongside the other formats', () => {
+  it('spells out the legacy formats when a macro rides along', () => {
     const flag = exportFormatFlag({
       bibtex: true,
       ris: true,
-      bbtBibtex: false,
+      bbtBibTex: false,
       cslJson: false,
       zoteroCsl: false,
       gbt7714: false,
@@ -175,7 +176,42 @@ describe('citation text plumbing', () => {
       citationMacroWord: false,
     })
 
+    // The host rejects `--format=both` next to another --format value.
+    expect(flag).not.toContain('--format=both')
     expect(flag).toContain('--format=citation-macro')
-    expect(flag).toContain('--format=both')
+    expect(flag).toContain('--format=bibtex')
+    expect(flag).toContain('--format=ris')
+    expect('error' in parseStoreCommand(`export ${flag}`)).toBe(false)
+  })
+
+  it('keeps --format=both when no macro is selected', () => {
+    const flag = exportFormatFlag({
+      bibtex: true,
+      ris: true,
+      bbtBibTex: false,
+      cslJson: false,
+      zoteroCsl: false,
+      gbt7714: false,
+      apa: false,
+      ieee: false,
+      citationMacro: false,
+      citationMacroWord: false,
+    })
+
+    expect(flag).toBe('--format=both')
+  })
+
+  it('produces a command the host accepts for every format combination', () => {
+    const flags: readonly ExportFormatSelection[] = [
+      { bibtex: true, ris: true, bbtBibTex: true, cslJson: false, zoteroCsl: false, gbt7714: false, apa: false, ieee: false, citationMacro: true, citationMacroWord: true },
+      { bibtex: false, ris: false, bbtBibTex: false, cslJson: false, zoteroCsl: false, gbt7714: true, apa: false, ieee: false, citationMacro: true, citationMacroWord: false },
+      { bibtex: true, ris: false, bbtBibTex: true, cslJson: false, zoteroCsl: false, gbt7714: false, apa: false, ieee: false, citationMacro: false, citationMacroWord: true },
+      { bibtex: false, ris: false, bbtBibTex: false, cslJson: true, zoteroCsl: false, gbt7714: false, apa: false, ieee: false, citationMacro: true, citationMacroWord: false },
+    ]
+
+    for (const selection of flags) {
+      const parsed = parseStoreCommand(`export ${exportFormatFlag(selection)}`)
+      expect('error' in parsed).toBe(false)
+    }
   })
 })

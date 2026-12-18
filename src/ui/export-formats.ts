@@ -21,22 +21,30 @@ const MACRO_OPTIONS: readonly ExportFormatOption[] = ['citationMacro', 'citation
 /** Build the existing host flags while keeping reference-list styles exclusive. */
 export function exportFormatFlag(current: ExportFormatSelection): string {
   const parts: string[] = []
-  if (current.citationMacro) parts.push('--format=citation-macro')
-  if (current.citationMacroWord) parts.push('--format=citation-macro-word')
+  const macros = [
+    current.citationMacro ? '--format=citation-macro' : '',
+    current.citationMacroWord ? '--format=citation-macro-word' : '',
+  ].filter((part) => part !== '')
+  parts.push(...macros)
+
+  const structured = [
+    current.bibtex ? '--format=bibtex' : '',
+    current.ris ? '--format=ris' : '',
+  ].filter((part) => part !== '')
 
   if (current.gbt7714) parts.push('--format=gbt-7714')
   else if (current.apa) parts.push('--format=apa')
   else if (current.ieee) parts.push('--format=ieee')
   else if (current.cslJson) parts.push('--format=csl-json')
   else if (current.zoteroCsl) parts.push('--format=zotero-csl')
-  else {
-    if (current.bibtex && current.ris) parts.push('--format=both')
-    else {
-      if (current.bibtex) parts.push('--format=bibtex')
-      if (current.ris) parts.push('--format=ris')
-    }
-    if (current.bbtBibtex) parts.push('--format=bbt-bibtex')
+  else if (structured.length === 2 && macros.length === 0) {
+    // The host rejects `--format=both` next to any other --format value, so
+    // the two legacy formats are spelled out whenever a macro rides along.
+    parts.push('--format=both')
+  } else {
+    parts.push(...structured)
   }
+  if (current.bbtBibtex) parts.push('--format=bbt-bibtex')
   return parts.join(' ')
 }
 
