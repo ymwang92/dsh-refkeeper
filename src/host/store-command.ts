@@ -2191,6 +2191,7 @@ export async function runStoreCommand(
             includeQuarantine: parsed.includeQuarantine,
             all: parsed.all,
             ids: parsed.ids,
+            citationText: parsed.citationText,
           },
           deps,
         )
@@ -2204,6 +2205,7 @@ export async function runStoreCommand(
           includeQuarantine: parsed.includeQuarantine,
           all: parsed.all,
           ids: parsed.ids,
+          citationText: parsed.citationText,
         },
         deps,
       )

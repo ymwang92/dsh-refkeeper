@@ -12,19 +12,22 @@ import type { StoredReference } from '../src/store/types.ts'
 const NOW = '2026-12-15T18:00:00.000Z'
 const listFormats = ['gbt-7714', 'apa', 'ieee'] as const
 
-function reference(): StoredReference {
+function reference(
+  doi = '10.1234/reference-list-command',
+  title = 'A reference-list command fixture',
+): StoredReference {
   const value = coerceReference(
     {
-      id: 'doi:10.1234/reference-list-command',
+      id: `doi:${doi}`,
       type: 'journalArticle',
-      title: 'A reference-list command fixture',
+      title,
       authors: [{ family: 'Example', given: 'Ada' }],
       year: 2024,
       containerTitle: 'Journal of Tests',
       volume: '12',
       issue: '3',
       pages: '45-52',
-      identifiers: { doi: '10.1234/reference-list-command' },
+      identifiers: { doi },
       provenance: { capturedAt: NOW },
       verification: { status: 'manual' },
       addedAt: NOW,
@@ -75,5 +78,29 @@ describe('reference-list export command integration', () => {
     expect(result.text).toContain(`reference-list-${format}.txt`)
     const output = await readFile(join(workspace, relativePath), 'utf8')
     expect(output).toBe(renderExport(format, [stored]))
+  })
+
+  it('writes citation-ordered output through the host command', async () => {
+    const alpha = reference('10.1234/alpha', 'Alpha reference')
+    const beta = reference('10.1234/beta', 'Beta reference')
+    const references = [alpha, beta]
+    const citationText = '10.1234/beta first, then 10.1234/alpha'
+    await writeStore(workspace, {
+      schemaVersion: SCHEMA_VERSION,
+      updatedAt: NOW,
+      references,
+    })
+    const relativePath = 'refs/exports/reference-list-citation-order.txt'
+
+    const result = await runStoreCommand(
+      `export --format=gbt-7714 --cite-text="${citationText}" --out=${relativePath} --all`,
+      { workspace, now: () => NOW },
+    )
+
+    expect(result.kind).toBe('success')
+    expect(result.text).toContain('reference-list-citation-order.txt')
+    const output = await readFile(join(workspace, relativePath), 'utf8')
+    expect(output).toBe(renderExport('gbt-7714', references, undefined, { citationText }))
+    expect(output.indexOf('Beta reference')).toBeLessThan(output.indexOf('Alpha reference'))
   })
 })

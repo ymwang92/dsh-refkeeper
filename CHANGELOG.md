@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.2.2 — 2026-12-18
+
+### Added
+
+- Reference-list exports in GB/T 7714, APA 7 and IEEE, plus LaTeX/Word citation macros. `/refs export` and MCP `ref_export` can number lists and macros by the first occurrence of identifiers in supplied manuscript text; without text, capture order is retained. `--format=both` remains BibTeX + RIS.
+
+Tests: 56 files / 700 tests.
+
+### 中文
+
+### 新增
+
+- 新增 GB/T 7714、APA 7、IEEE 参考文献表，以及 LaTeX/Word 引用宏。`/refs export` 和 MCP `ref_export` 可根据书稿正文中标识符首次出现的顺序为列表和引用宏编号；不提供正文时保留捕获顺序。`--format=both` 仍表示 BibTeX + RIS。
+
+测试：56 个文件 / 700 项。
+
+---
+
 ## 0.2.1 — 2026-12-16
 
 ### Added

@@ -24,18 +24,18 @@
   —— 完整作者列表、期刊或出版社、卷、期与页码，以及 DOI。条目里留下的是注册表
   返回的内容，而不是对话里恰好写了的部分。
 - **生成注解**。捕获后，由当前会话使用的模型为每条写四个字段：摘要、与本书稿的关系、一段原文引证、注意事项。引证如果没在对话里逐字出现，会被丢弃。
-- **导出**。BibTeX、RIS、单独的 CSL-JSON，或两者（即 BibTeX + RIS）。导出范围可以是最近一次捕获、你勾选的条目，或整个文献库。PMID 与 PMCID 会一起写进去。
+- **导出**。BibTeX、RIS、单独的 CSL-JSON，或两者（即 BibTeX + RIS）；GB/T 7714、APA 7、IEEE 参考文献表；以及 LaTeX/Word 引用宏。可通过 `--cite-text`（MCP 使用 `citationText`）提供书稿正文，按标识符首次出现顺序排列参考文献表和引用宏；不提供正文时保留捕获顺序。导出范围可以是最近一次捕获、你勾选的条目，或整个文献库。PMID 与 PMCID 会一起写进去。
 - **审计文献库**。只读报告会汇总主库和隔离区，并检查指定文本中的数字引用是否缺失、未引用或格式错误。
-- **说清存到哪里**。捕获完成后，面板会告诉你这次存了多少条、存在工作区的 `refs/refs.json`；下面那个「导出到」是 `.bib`、`.ris` 和 `.json` 的输出目录，不是文献库。
+- **说清存到哪里**。捕获完成后，面板会告诉你这次存了多少条、存在工作区的 `refs/refs.json`；下面那个「导出到」是 `.bib`、`.ris`、`.json` 和 `.txt` 的输出目录，不是文献库。
 
 ## MCP server
 
-0.2.1 还提供独立 MCP server，包含八个工具：`ref_extract`、`ref_verify`、`ref_export`、`ref_library_list`、`ref_library_get`、`ref_library_save`、`ref_audit` 和 `ref_consistency`。审计工具均为只读；`ref_audit` 汇总本地文献库，`ref_consistency` 检查调用方提供的文本。它不依赖 DSH，并与 DSH 插件共用提取、核验、导出、审计逻辑和 `refs/` 文献库格式；把两边指向同一文献库目录即可共享条目。
+0.2.2 还提供独立 MCP server，包含八个工具：`ref_extract`、`ref_verify`、`ref_export`、`ref_library_list`、`ref_library_get`、`ref_library_save`、`ref_audit` 和 `ref_consistency`。审计工具均为只读；`ref_audit` 汇总本地文献库，`ref_consistency` 检查调用方提供的文本。它不依赖 DSH，并与 DSH 插件共用提取、核验、导出、审计逻辑和 `refs/` 文献库格式；把两边指向同一文献库目录即可共享条目。
 
 两种传输方式：供本地客户端使用的 **stdio**（`refkeeper-mcp`），以及 **Streamable HTTP**（`refkeeper-mcp-http`）。stdio 是本地客户端的默认选择。启动 HTTP 服务：
 
 ```sh
-npx -y --package=dsh-refkeeper@0.2.1 refkeeper-mcp-http --host 127.0.0.1 --port 3001
+npx -y --package=dsh-refkeeper@0.2.2 refkeeper-mcp-http --host 127.0.0.1 --port 3001
 ```
 
 默认地址为 `http://127.0.0.1:3001/mcp`。服务没有鉴权，请保留回环地址默认值；绑定非回环地址会让该网络中可访问的设备调用全部 MCP 工具。网页版 Claude 和 ChatGPT 无法连接 `localhost`，需要公网 HTTPS 端点；托管端点计划在后续版本提供，本版不包含。
@@ -44,7 +44,7 @@ MCP server 与 DSH 插件共用文献库格式。可用 `--library <dir>` 或 `R
 
 ### 客户端配置
 
-将配置合并到客户端已有的 MCP 配置中，不要覆盖其他服务。stdio 示例均通过 `npx` 固定使用 0.2.1。
+将配置合并到客户端已有的 MCP 配置中，不要覆盖其他服务。stdio 示例均通过 `npx` 固定使用 0.2.2。
 
 **Claude Desktop** — macOS：`~/Library/Application Support/Claude/claude_desktop_config.json`（Windows：`%APPDATA%\Claude\claude_desktop_config.json`）：
 
@@ -53,7 +53,7 @@ MCP server 与 DSH 插件共用文献库格式。可用 `--library <dir>` 或 `R
   "mcpServers": {
     "refkeeper": {
       "command": "npx",
-      "args": ["-y", "--package=dsh-refkeeper@0.2.1", "refkeeper-mcp"]
+      "args": ["-y", "--package=dsh-refkeeper@0.2.2", "refkeeper-mcp"]
     }
   }
 }
@@ -72,7 +72,7 @@ claude mcp add --transport http refkeeper http://127.0.0.1:3001/mcp
   "mcpServers": {
     "refkeeper": {
       "command": "npx",
-      "args": ["-y", "--package=dsh-refkeeper@0.2.1", "refkeeper-mcp"]
+      "args": ["-y", "--package=dsh-refkeeper@0.2.2", "refkeeper-mcp"]
     }
   }
 }
@@ -85,7 +85,7 @@ claude mcp add --transport http refkeeper http://127.0.0.1:3001/mcp
   "mcpServers": {
     "refkeeper": {
       "command": "npx",
-      "args": ["-y", "--package=dsh-refkeeper@0.2.1", "refkeeper-mcp"]
+      "args": ["-y", "--package=dsh-refkeeper@0.2.2", "refkeeper-mcp"]
     }
   }
 }
@@ -96,7 +96,7 @@ claude mcp add --transport http refkeeper http://127.0.0.1:3001/mcp
 ```toml
 [mcp_servers.refkeeper]
 command = "npx"
-args = ["-y", "--package=dsh-refkeeper@0.2.1", "refkeeper-mcp"]
+args = ["-y", "--package=dsh-refkeeper@0.2.2", "refkeeper-mcp"]
 ```
 
 ChatGPT 桌面版的自定义 MCP server 需在界面中配置公网 HTTPS 地址，例如 `https://<public-host>/mcp`，无法连接此回环服务；Claude 网页版同样需要 HTTPS。
@@ -109,7 +109,7 @@ ChatGPT 桌面版的自定义 MCP server 需在界面中配置公网 HTTPS 地�
     "refkeeper": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "--package=dsh-refkeeper@0.2.1", "refkeeper-mcp"]
+      "args": ["-y", "--package=dsh-refkeeper@0.2.2", "refkeeper-mcp"]
     }
   }
 }
@@ -128,7 +128,7 @@ gemini mcp add --transport http refkeeper http://127.0.0.1:3001/mcp
   "mcpServers": {
     "refkeeper": {
       "command": "npx",
-      "args": ["-y", "--package=dsh-refkeeper@0.2.1", "refkeeper-mcp"]
+      "args": ["-y", "--package=dsh-refkeeper@0.2.2", "refkeeper-mcp"]
     }
   }
 }
@@ -152,7 +152,7 @@ VS Code 不走插件目录，请按上面的说明通过 `.vscode/mcp.json` 配�
 
 可将本地 Refkeeper HTTP 服务作为 Zotero 搜索翻译器使用：
 
-1. 运行 `npx -y --package=dsh-refkeeper@0.2.1 refkeeper-mcp-http` 启动服务。默认 MCP 地址为 `http://127.0.0.1:3001/mcp`。
+1. 运行 `npx -y --package=dsh-refkeeper@0.2.2 refkeeper-mcp-http` 启动服务。默认 MCP 地址为 `http://127.0.0.1:3001/mcp`。
 2. 将 [`zotero/Refkeeper.js`](zotero/Refkeeper.js) 复制到 Zotero 的 translators 目录（macOS：`~/Zotero/translators/`）。
    该翻译器随 npm 包分发，`npm install dsh-refkeeper` 后它位于 `node_modules/dsh-refkeeper/zotero/Refkeeper.js`。
 3. 在 Zotero 中选择 **新建条目 → 由标识符查找**，输入 DOI 或 ISBN。Zotero 会查询本地 Refkeeper 服务并添加匹配条目。

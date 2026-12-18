@@ -22,19 +22,22 @@ type RpcMessage = {
   readonly error?: { readonly message?: string }
 }
 
-function reference(): StoredReference {
+function reference(
+  doi = '10.1234/reference-list-mcp',
+  title = 'A reference-list MCP fixture',
+): StoredReference {
   const value = coerceReference(
     {
-      id: 'doi:10.1234/reference-list-mcp',
+      id: `doi:${doi}`,
       type: 'journalArticle',
-      title: 'A reference-list MCP fixture',
+      title,
       authors: [{ family: 'Example', given: 'Ada' }],
       year: 2024,
       containerTitle: 'Journal of Tests',
       volume: '12',
       issue: '3',
       pages: '45-52',
-      identifiers: { doi: '10.1234/reference-list-mcp' },
+      identifiers: { doi },
       provenance: { capturedAt: NOW },
       verification: { status: 'manual' },
       addedAt: NOW,
@@ -111,6 +114,32 @@ describe('MCP reference-list export integration', () => {
           output: renderExport(format, [stored]),
         })
       }
+
+      const alpha = reference('10.1234/alpha', 'Alpha reference')
+      const beta = reference('10.1234/beta', 'Beta reference')
+      const citationText = '10.1234/beta first, then 10.1234/alpha'
+      const ordered = await request(5, 'tools/call', {
+        name: 'ref_export',
+        arguments: { format: 'gbt-7714', references: [alpha, beta], citationText },
+      })
+      expect(ordered.error).toBeUndefined()
+      const orderedResult = ordered.result as {
+        readonly isError?: boolean
+        readonly content?: readonly { readonly text?: string }[]
+      }
+      expect(orderedResult.isError).not.toBe(true)
+      const orderedText = orderedResult.content?.[0]?.text
+      expect(orderedText).toBeTypeOf('string')
+      if (typeof orderedText !== 'string') throw new Error('MCP ordered export returned no text')
+      const orderedPayload = JSON.parse(orderedText) as { readonly output: string }
+      expect(JSON.parse(orderedText)).toEqual({
+        format: 'gbt-7714',
+        count: 2,
+        output: renderExport('gbt-7714', [alpha, beta], undefined, { citationText }),
+      })
+      expect(orderedPayload.output.indexOf('Beta reference'))
+        .toBeLessThan(orderedPayload.output.indexOf('Alpha reference'))
+
       expect(existsSync(join(libraryDir, 'refs', 'refs.json'))).toBe(false)
     } finally {
       child.kill('SIGTERM')
