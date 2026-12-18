@@ -26,7 +26,7 @@
 - **生成注解**。捕获后，由当前会话使用的模型为每条写四个字段：摘要、与本书稿的关系、一段原文引证、注意事项。引证如果没在对话里逐字出现，会被丢弃。
 - **导出**。BibTeX、RIS、单独的 CSL-JSON，或两者（即 BibTeX + RIS）；GB/T 7714、APA 7、IEEE 参考文献表；以及 LaTeX/Word 引用宏。可通过 `--cite-text`（MCP 使用 `citationText`）提供书稿正文，按标识符首次出现顺序排列参考文献表和引用宏；不提供正文时，宿主命令保留捕获顺序，MCP 保留传入文献的顺序。导出范围可以是最近一次捕获、你勾选的条目，或整个文献库。PMID 与 PMCID 会一起写进去。
 - **审计文献库**。只读报告会汇总主库和隔离区，并检查指定文本中的数字引用是否缺失、未引用或格式错误。
-- **说清存到哪里**。捕获完成后，面板会告诉你这次存了多少条、存在工作区的 `refs/refs.json`；下面那个「导出到」是 `.bib`、`.ris`、`.json` 和 `.txt` 的输出目录，不是文献库。
+- **说清存到哪里**。捕获完成后，面板会告诉你这次存了多少条、存在工作区的 `refs/refs.json`；下面那个「导出到」是 `.bib`、`.ris`、`.json`、`.txt` 和 `.tex` 的输出目录，不是文献库。
 
 ## MCP server
 
@@ -260,7 +260,7 @@ CSL-JSON 导出包含标准 CSL 书目字段，但不包含 Refkeeper 的核验�
 /refs export --format=citation-macro-word --cite-text="书稿中首次提到 10.1234/example。"
 ```
 
-文件写在会话工作区的 `refs/` 目录下。BibTeX 使用 `.bib`，RIS 使用 `.ris`，CSL-JSON 与 Zotero CSL-JSON 使用 `.json`，参考文献表和引用宏使用 `.txt`。要导出到别处，在面板里粘贴一次文件夹路径即可，之后记在 `refs/settings.json` 里。会话工作区之外的文件夹会被拒绝，因为宿主只允许写入工作区内。
+文件写在会话工作区的 `refs/` 目录下。BibTeX 使用 `.bib`，RIS 使用 `.ris`，CSL-JSON 与 Zotero CSL-JSON 使用 `.json`，参考文献表使用 `.txt`，LaTeX 引用宏使用 `.tex`，Word 引用宏使用 `.txt`。要导出到别处，在面板里粘贴一次文件夹路径即可，之后记在 `refs/settings.json` 里。会话工作区之外的文件夹会被拒绝，因为宿主只允许写入工作区内。
 
 ## 输出示例
 
@@ -349,7 +349,7 @@ GB/T 7714 格式的参考文献行与 APA、IEEE、BibTeX、Vancouver 一起解�
 | 条目类型 | 七种类型的下拉框；自由文本会在导出时静默失败 |
 | 手动入表 | 跳过的条目可以在这里补全元数据后入库 |
 | 导出格式 | BibTeX、Better BibTeX、RIS、CSL-JSON、Zotero CSL-JSON、GB/T 7714、APA 7、IEEE 或 LaTeX/Word 引用宏 |
-| 导出到 | `.bib`、`.ris`、`.json` 和 `.txt` 的输出目录；留空表示 `refs/exports/` |
+| 导出到 | `.bib`、`.ris`、`.json`、`.txt` 和 `.tex` 的输出目录；留空表示 `refs/exports/` |
 | 导出本次捕获 | 写出勾选的条目 |
 | 导出全部文献 | 写出整个文献库 |
 

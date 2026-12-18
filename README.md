@@ -28,7 +28,7 @@ If this plugin saves you time, a star on GitHub helps other people find it. If y
 - **Writes annotations.** After a capture, the model already running the session writes four short fields per entry: a summary, why the paper is relevant here, a supporting quote, and caveats. A quote that does not appear in the conversation is dropped.
 - **Exports.** BibTeX, RIS, explicit CSL-JSON, or both (BibTeX + RIS); reference lists in GB/T 7714, APA 7, and IEEE; and LaTeX/Word citation macros. Supply manuscript text with `--cite-text` (or MCP `citationText`) to order lists and macros by each identifier's first occurrence; without it, the host command retains capture order and MCP preserves the supplied reference order. The export can cover the last capture, the entries you ticked, or the whole library. PMIDs and PMCIDs go into the export as well.
 - **Audits the library.** Read-only reports summarize the main library and quarantine, and check supplied text for missing, uncited, or malformed numeric citations.
-- **Says where the references are stored.** After a capture the panel tells you how many references it stored and that they live in the workspace's `refs/refs.json`. The folder below is where the `.bib`, `.ris`, `.json`, and `.txt` export files are written, not where the library is.
+- **Says where the references are stored.** After a capture the panel tells you how many references it stored and that they live in the workspace's `refs/refs.json`. The folder below is where the `.bib`, `.ris`, `.json`, `.txt` and `.tex` export files are written, not where the library is.
 
 ## MCP server
 
@@ -264,7 +264,7 @@ The same steps as commands:
 /refs export --format=citation-macro-word --cite-text="The manuscript cites 10.1234/example here."
 ```
 
-Files are written to `refs/` inside the session's workspace. BibTeX uses `.bib`, RIS uses `.ris`, CSL-JSON and Zotero CSL-JSON use `.json`, and reference lists and citation macros use `.txt`. To export into a specific folder, paste its path in the panel once; it is remembered in `refs/settings.json`. Folders outside the session workspace are refused, because the host only allows writes inside it.
+Files are written to `refs/` inside the session's workspace. BibTeX uses `.bib`, RIS uses `.ris`, CSL-JSON and Zotero CSL-JSON use `.json`, reference lists use `.txt`, the LaTeX citation macro uses `.tex`, and the Word citation macro uses `.txt`. To export into a specific folder, paste its path in the panel once; it is remembered in `refs/settings.json`. Folders outside the session workspace are refused, because the host only allows writes inside it.
 
 ## What the output looks like
 
@@ -353,7 +353,7 @@ Registry coverage for Chinese journals is thin: CNKI, Wanfang and CQVIP links ar
 | Entry type | a dropdown of the seven types; free text fails silently at export time |
 | Manual entry | a skipped row can be completed here and stored |
 | Format | BibTeX, Better BibTeX, RIS, CSL-JSON, Zotero CSL-JSON, GB/T 7714, APA 7, IEEE, or LaTeX/Word citation macros |
-| Export to | where `.bib`, `.ris`, `.json` and `.txt` files are written; empty means `refs/exports/` |
+| Export to | where `.bib`, `.ris`, `.json`, `.txt` and `.tex` files are written; empty means `refs/exports/` |
 | Export this capture | writes the ticked entries |
 | Export all references | writes the whole library |
 

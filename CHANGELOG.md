@@ -8,7 +8,7 @@
 
 ### Changed
 
-- GB/T 7714 author names and punctuation are normalized: Western surnames and initials use the form `MCGLYNN B L`, Chinese names stay joined, and long author lists use the first three authors plus `等`. Journal/preprint labels and duplicate publisher/place values are omitted; DOI labels use `DOI:` without a space, and URLs have no trailing period.
+- GB/T 7714 author names and punctuation are normalized: Western surnames and initials use the form `MCGLYNN B L`, Chinese names stay joined, and long author lists use the first three authors plus `et al`, or `等` for Chinese works. Journal/preprint labels and duplicate publisher/place values are omitted; DOI labels use `DOI:` without a space, and URLs have no trailing period.
 - APA 7 and IEEE punctuation is normalized to each style's reference-list conventions.
 
 ### Fixed
@@ -26,7 +26,7 @@ Tests: 56 files / 700 tests.
 
 ### 变更
 
-- 规范化 GB/T 7714 作者格式与标点：西文姓氏和首字母采用 `MCGLYNN B L` 形式，中文姓名不额外拆开，长作者列表保留前三位并加「等」。省略期刊/预印本标记及重复的出版者/出版地；DOI 标签写作无空格的 `DOI:`，URL 末尾不加句点。
+- 规范化 GB/T 7714 作者格式与标点：西文姓氏和首字母采用 `MCGLYNN B L` 形式，中文姓名不额外拆开，长作者列表保留前三位，西文加 `et al`、中文加「等」。省略期刊/预印本标记及重复的出版者/出版地；DOI 标签写作无空格的 `DOI:`，URL 末尾不加句点。
 - 按各自参考文献格式规范统一 APA 7 与 IEEE 标点。
 
 ### 修复
