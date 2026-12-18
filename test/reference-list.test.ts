@@ -50,7 +50,7 @@ describe('reference-list rendering', () => {
     })
 
     expect(renderReference(entry, 'gbt-7714', 7)).toBe(
-      '[7] A O, B T, C T, 等. A reference title[J]. Journal of Examples, 2024, 12(3): 45–60; London: Example Press. DOI: 10.1234/example.',
+      '[7] A O, B T, C T, 等. A reference title[J]. Journal of Examples, 2024, 12(3): 45–60. DOI:10.1234/example.',
     )
   })
 
@@ -85,7 +85,7 @@ describe('reference-list rendering', () => {
     })
     const output = renderReference(entry, 'gbt-7714', 1)
 
-    expect(output).toBe('[1] Wang, Y. A paper[M]. London: Example Press. DOI: 10.1234/example.')
+    expect(output).toBe('[1] Wang, Y. A paper[M]. London: Example Press. DOI:10.1234/example.')
     expect(output).not.toContain('..')
   })
 
@@ -136,7 +136,7 @@ describe('reference-list rendering', () => {
     expect(renderReference(entry, 'gbt-7714', 1)).toContain('LI J, MCGLYNN B L')
   })
 
-  it('preserves and joins separate Chinese family and given names in GB/T', () => {
+  it('preserves and joins separate Chinese family and given names in all styles', () => {
     const entry = ref({
       title: '中文题名',
       containerTitle: undefined,
@@ -150,10 +150,58 @@ describe('reference-list rendering', () => {
       identifiers: {},
       url: undefined,
     })
-    const output = renderReference(entry, 'gbt-7714', 1)
+    for (const style of ['gbt-7714', 'apa', 'ieee'] as const) {
+      const output = renderReference(entry, style, 1)
+      expect(output).toContain('张伟')
+      expect(output).not.toMatch(/[A-Za-z]{2,}/u)
+    }
+  })
 
-    expect(output).toContain('[1] 张伟. 中文题名[J]')
-    expect(output).not.toMatch(/[A-Za-z]{2,}/u)
+  it('suppresses journal and preprint publishers and avoids repeating a container as publisher', () => {
+    const journal = ref({ publisher: 'Example Press', publisherPlace: 'London' })
+    const journalOutput = renderReference(journal, 'gbt-7714', 1)
+    expect(journalOutput).not.toContain('Example Press')
+    expect(journalOutput).not.toContain('London')
+
+    const preprint = ref({
+      type: 'preprint',
+      containerTitle: 'arXiv',
+      publisher: 'arXiv',
+      publisherPlace: 'Ithaca',
+    })
+    const preprintOutput = renderReference(preprint, 'gbt-7714', 1)
+    expect(preprintOutput).not.toContain('arXiv;')
+    expect(preprintOutput).not.toContain('Ithaca')
+
+    const duplicate = ref({
+      type: 'conferencePaper',
+      containerTitle: 'Proceedings of Example.',
+      publisher: ' proceedings of example ',
+      publisherPlace: 'London',
+    })
+    const duplicateOutput = renderReference(duplicate, 'gbt-7714', 1)
+    expect(duplicateOutput.match(/Proceedings of Example/gu)).toHaveLength(1)
+    expect(duplicateOutput).not.toContain('London:')
+  })
+
+  it('normalizes trailing title and metadata periods and DOI punctuation', () => {
+    const entry = ref({
+      title: 'A reference title...',
+      containerTitle: 'Journal of Examples...',
+      identifiers: { doi: 'https://doi.org/10.1234/example...' },
+    })
+
+    const gbt = renderReference(entry, 'gbt-7714', 1)
+    const apa = renderReference(entry, 'apa', 1)
+    const ieee = renderReference(entry, 'ieee', 1)
+    expect(gbt).toContain('A reference title[J]')
+    expect(gbt).toContain('DOI:10.1234/example.')
+    expect(apa).toContain('A reference title. Journal of Examples,')
+    expect(apa).not.toContain('Journal of Examples...,')
+    expect(apa.endsWith('https://doi.org/10.1234/example')).toBe(true)
+    expect(ieee).toContain('"A reference title"')
+    expect(ieee.endsWith('doi: 10.1234/example.')).toBe(true)
+    for (const output of [gbt, apa, ieee]) expect(output).not.toContain('..')
   })
 
   it('includes a book publisher place before the publisher and year, but omits the colon without a place', () => {
@@ -286,7 +334,7 @@ describe('reference-list rendering', () => {
       expect(output).not.toContain('https://example.test/ignored')
       expect(output).toContain('10.1234/present')
     }
-    expect(gbt).toBe('[1] EXAMPLE A. Title only[J]. DOI: 10.1234/present.')
+    expect(gbt).toBe('[1] EXAMPLE A. Title only[J]. DOI:10.1234/present.')
   })
 
   it('preserves valid URL punctuation in every style when there is no DOI', () => {
@@ -295,6 +343,7 @@ describe('reference-list rendering', () => {
     for (const style of ['gbt-7714', 'apa', 'ieee'] as const) {
       expect(renderReference(entry, style, 1)).toContain(url)
     }
+    expect(renderReference(entry, 'gbt-7714', 1).endsWith(url)).toBe(true)
   })
 
   it('renders ordered one-line entries with numbering and no trailing blank line', () => {

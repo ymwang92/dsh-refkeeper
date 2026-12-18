@@ -27,6 +27,14 @@ function cleanUnescaped(value: string | undefined): string {
   return value === undefined ? '' : collapseSpace(value).trim()
 }
 
+function withoutFinalPeriod(value: string): string {
+  return value.trimEnd().replace(/\.+$/u, '')
+}
+
+function cleanField(value: string | undefined): string {
+  return withoutFinalPeriod(clean(value))
+}
+
 function compare(left: string, right: string): number {
   return left < right ? -1 : left > right ? 1 : 0
 }
@@ -106,17 +114,16 @@ function authorName(author: RefAuthor, style: ReferenceStyle): string {
   const given = clean(author.given)
   if (family === '' && given === '') return ''
 
-  if (style === 'gbt-7714') {
-    if (hasCjk(`${family}${given}`)) {
-      // CJK names are ambiguous when family and given overlap. Preserve the full
-      // name: concatenate distinct parts, but prefer the part that already
-      // contains the other (for example family="张三", given="三").
-      if (family === '') return given
-      if (given === '' || family.includes(given)) return family
-      if (given.includes(family)) return given
-      return `${family}${given}`
-    }
+  if (hasCjk(`${family}${given}`)) {
+    // Structured CJK family/given fields can overlap or be split. Keep the full
+    // name without duplicating an overlapping fragment, regardless of style.
+    if (family === '') return given
+    if (given === '' || family.includes(given)) return family
+    if (given.includes(family)) return given
+    return `${family}${given}`
+  }
 
+  if (style === 'gbt-7714') {
     // Structured fields are authoritative: family is the surname and given
     // supplies initials (given="Jinqing", family="Li" → "LI J"). Do not
     // re-split ambiguous multiword family values; literal names stay intact.
@@ -124,8 +131,6 @@ function authorName(author: RefAuthor, style: ReferenceStyle): string {
     const givenInitials = initials(given, false)
     return [familyUpper, givenInitials].filter(Boolean).join(' ')
   }
-
-  if (hasCjk(`${family}${given}`)) return family || given
 
   const givenInitials = initials(given)
   if (style === 'apa') {
@@ -154,8 +159,8 @@ function ieeeAuthors(names: readonly string[]): string {
 }
 
 function withFinalPeriod(value: string): string {
-  const trimmed = value.trimEnd()
-  return `${trimmed.replace(/\.+$/u, '')}.`
+  const trimmed = withoutFinalPeriod(value)
+  return trimmed === '' ? '' : `${trimmed}.`
 }
 
 function formattedAuthors(ref: StoredReference, style: ReferenceStyle): string {
@@ -170,6 +175,7 @@ function doi(ref: StoredReference): string {
   return cleanUnescaped(ref.identifiers.doi)
     .replace(/^doi:\s*/iu, '')
     .replace(/^https?:\/\/(?:dx\.)?doi\.org\//iu, '')
+    .replace(/[.,;:!?]+$/u, '')
 }
 
 function doiUrl(value: string): string {
@@ -177,8 +183,8 @@ function doiUrl(value: string): string {
 }
 
 function volumeIssue(ref: StoredReference): string {
-  const volume = clean(ref.volume)
-  const issue = clean(ref.issue)
+  const volume = cleanField(ref.volume)
+  const issue = cleanField(ref.issue)
   if (volume !== '' && issue !== '') return `${volume}(${issue})`
   return volume || issue
 }
@@ -186,31 +192,40 @@ function volumeIssue(ref: StoredReference): string {
 function gbtMetadata(ref: StoredReference): string {
   const year = ref.year === undefined ? '' : String(ref.year)
   // Place is optional; joining only present values prevents a dangling colon.
-  const publisher = [clean(ref.publisherPlace), clean(ref.publisher)].filter(Boolean).join(': ')
+  const publisherName = clean(ref.publisher)
   if (ref.type === 'book' || ref.type === 'report' || ref.type === 'thesis') {
+    const publisher = [clean(ref.publisherPlace), publisherName].filter(Boolean).join(': ')
     return [publisher, year].filter(Boolean).join(', ')
   }
 
-  const parts = [clean(ref.containerTitle), year, volumeIssue(ref)].filter(Boolean)
+  const container = cleanField(ref.containerTitle)
+  const comparable = (value: string) => withoutFinalPeriod(value).normalize('NFKC').toLowerCase()
+  const sameAsContainer = publisherName !== '' && container !== '' && comparable(publisherName) === comparable(container)
+  const publisher = sameAsContainer ? '' : [clean(ref.publisherPlace), publisherName].filter(Boolean).join(': ')
+
+  const parts = [container, year, volumeIssue(ref)].filter(Boolean)
   let result = parts.join(', ')
-  const pages = clean(ref.pages)
+  const pages = cleanField(ref.pages)
   if (pages !== '') result = result === '' ? pages : `${result}: ${pages}`
-  if (publisher !== '') result = result === '' ? publisher : `${result}; ${publisher}`
+  if (ref.type !== 'journalArticle' && ref.type !== 'preprint' && publisher !== '') {
+    result = result === '' ? publisher : `${result}; ${publisher}`
+  }
   return result
 }
 
 function renderGbt(ref: StoredReference, number: number): string {
   const authors = formattedAuthors(ref, 'gbt-7714')
-  const title = clean(ref.title)
+  const title = withoutFinalPeriod(clean(ref.title))
   const head = `[${number}] ${authors === '' ? '' : `${withFinalPeriod(authors)} `}${title}[${GB_T_TYPE[ref.type]}].`
   const metadata = gbtMetadata(ref)
   const identifier = doi(ref)
   const url = identifier === '' ? cleanUnescaped(ref.url) : ''
-  return `${head}${metadata === '' ? '' : ` ${withFinalPeriod(metadata)}`}${identifier === '' && url === '' ? '' : ` ${withFinalPeriod(identifier === '' ? url : `DOI: ${identifier}`)}`}`
+  const finalLink = identifier === '' ? url : withFinalPeriod(`DOI:${identifier}`)
+  return `${head}${metadata === '' ? '' : ` ${withFinalPeriod(metadata)}`}${finalLink === '' ? '' : ` ${finalLink}`}`
 }
 
 function apaMetadata(ref: StoredReference): string {
-  const parts = [clean(ref.containerTitle), volumeIssue(ref), clean(ref.pages)].filter(Boolean)
+  const parts = [cleanField(ref.containerTitle), volumeIssue(ref), cleanField(ref.pages)].filter(Boolean)
   if (parts.length > 0) return parts.join(', ')
   return clean(ref.publisher)
 }
@@ -218,7 +233,7 @@ function apaMetadata(ref: StoredReference): string {
 function renderApa(ref: StoredReference): string {
   const authors = formattedAuthors(ref, 'apa')
   const year = ref.year === undefined ? '' : `(${ref.year})`
-  const title = clean(ref.title)
+  const title = withoutFinalPeriod(clean(ref.title))
   const metadata = apaMetadata(ref)
   const identifier = doi(ref)
   const url = identifier === '' ? cleanUnescaped(ref.url) : ''
@@ -231,18 +246,18 @@ function renderApa(ref: StoredReference): string {
     if (title !== '') parts.push(`${title}.`)
     if (year !== '') parts.push(`${year}.`)
   }
-  if (metadata !== '') parts.push(`${metadata}.`)
+  if (metadata !== '') parts.push(withFinalPeriod(metadata))
   const link = identifier === '' ? url : doiUrl(identifier)
   return `${parts.join(' ')}${link === '' ? '' : `${parts.length > 0 ? ' ' : ''}${link}`}`
 }
 
 function ieeeMetadata(ref: StoredReference): string[] {
   const parts: string[] = []
-  const container = clean(ref.containerTitle)
+  const container = cleanField(ref.containerTitle)
   if (container !== '') parts.push(container)
-  if (clean(ref.volume) !== '') parts.push(`vol. ${clean(ref.volume)}`)
-  if (clean(ref.issue) !== '') parts.push(`no. ${clean(ref.issue)}`)
-  if (clean(ref.pages) !== '') parts.push(`pp. ${clean(ref.pages)}`)
+  if (cleanField(ref.volume) !== '') parts.push(`vol. ${cleanField(ref.volume)}`)
+  if (cleanField(ref.issue) !== '') parts.push(`no. ${cleanField(ref.issue)}`)
+  if (cleanField(ref.pages) !== '') parts.push(`pp. ${cleanField(ref.pages)}`)
   const publisher = [clean(ref.publisherPlace), clean(ref.publisher)].filter(Boolean).join(': ')
   if (publisher !== '') parts.push(publisher)
   if (ref.year !== undefined) parts.push(String(ref.year))
@@ -251,7 +266,7 @@ function ieeeMetadata(ref: StoredReference): string[] {
 
 function renderIeee(ref: StoredReference, number: number): string {
   const authors = formattedAuthors(ref, 'ieee')
-  const title = clean(ref.title)
+  const title = withoutFinalPeriod(clean(ref.title))
   const head = `[${number}] ${authors === '' ? '' : `${authors}, `}${title === '' ? '' : `"${title}"`}`
   const metadata = ieeeMetadata(ref)
   const identifier = doi(ref)
