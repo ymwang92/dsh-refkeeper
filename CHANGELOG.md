@@ -4,7 +4,17 @@
 
 ### Added
 
-- Reference-list exports in GB/T 7714, APA 7 and IEEE, plus LaTeX/Word citation macros. `/refs export` and MCP `ref_export` can number lists and macros by the first occurrence of identifiers in supplied manuscript text; without text, capture order is retained. `--format=both` remains BibTeX + RIS.
+- Reference-list exports in GB/T 7714, APA 7 and IEEE, plus LaTeX/Word citation macros. `/refs export --cite-text=<body>` and MCP `ref_export.citationText` order lists and macros by the first occurrence of identifiers in supplied manuscript text. Without text, `/refs export` retains capture order and MCP retains the supplied reference order. Structured exports ignore citation text; `--format=both` remains BibTeX + RIS.
+
+### Changed
+
+- GB/T 7714 author names and punctuation are normalized: Western surnames and initials use the form `MCGLYNN B L`, Chinese names stay joined, and long author lists use the first three authors plus `等`. Journal/preprint labels and duplicate publisher/place values are omitted; DOI labels use `DOI:` without a space, and URLs have no trailing period.
+- APA 7 and IEEE punctuation is normalized to each style's reference-list conventions.
+
+### Fixed
+
+- Selecting a citation-macro format alongside BibTeX or RIS now emits separate format flags instead of combining `--format=both` with another format.
+- Citation text now reaches the host export renderer and MCP `ref_export`, so citation-order rendering works through both public integrations.
 
 Tests: 56 files / 700 tests.
 
@@ -12,7 +22,17 @@ Tests: 56 files / 700 tests.
 
 ### 新增
 
-- 新增 GB/T 7714、APA 7、IEEE 参考文献表，以及 LaTeX/Word 引用宏。`/refs export` 和 MCP `ref_export` 可根据书稿正文中标识符首次出现的顺序为列表和引用宏编号；不提供正文时保留捕获顺序。`--format=both` 仍表示 BibTeX + RIS。
+- 新增 GB/T 7714、APA 7、IEEE 参考文献表，以及 LaTeX/Word 引用宏。`/refs export --cite-text=<正文>` 和 MCP `ref_export.citationText` 可按书稿正文中标识符首次出现的顺序排列列表和引用宏；不提供正文时，`/refs export` 保留捕获顺序，MCP 保留传入文献的顺序。结构化导出不受正文影响；`--format=both` 仍表示 BibTeX + RIS。
+
+### 变更
+
+- 规范化 GB/T 7714 作者格式与标点：西文姓氏和首字母采用 `MCGLYNN B L` 形式，中文姓名不额外拆开，长作者列表保留前三位并加「等」。省略期刊/预印本标记及重复的出版者/出版地；DOI 标签写作无空格的 `DOI:`，URL 末尾不加句点。
+- 按各自参考文献格式规范统一 APA 7 与 IEEE 标点。
+
+### 修复
+
+- 同时选择引用宏与 BibTeX 或 RIS 时，改为分别输出格式标记，不再把 `--format=both` 与另一种格式混用。
+- 正文现在会传入宿主导出渲染器和 MCP `ref_export`，两种公开接口都能正确按引文顺序生成结果。
 
 测试：56 个文件 / 700 项。
 

@@ -6,7 +6,7 @@
 
 **Two ways to use it:** This repository ships both the DSH plugin (`npm install dsh-refkeeper`) and an MCP server you can connect to other AI clients. Claude Code, Codex/ChatGPT, WorkBuddy, Cursor, and GitHub Copilot can install it as a plugin from the repository’s plugin catalog; Antigravity, Gemini CLI, Claude Desktop, and VS Code connect it through an entry in the client’s MCP configuration. Each client’s setup is shown below.
 
-Long research conversations scatter citations across turns, tool results and summaries. dsh-refkeeper extracts references from the conversation you choose, checks their metadata against six scholarly registries and fills each entry with what the registries returned — the full author list, the journal, the volume and pages, the publisher, the DOI — turning them into traceable entries with annotations and BibTeX, RIS and CSL-JSON export. DataCite can search technical report numbers, and Open Library can find book candidates from ISBNs. A lookup hit is not verification: the title, year and first-author checks still apply, and an ISBN without a title remains quarantined. A registry disagreement is kept in quarantine instead of being treated as verified.
+Long research conversations scatter citations across turns, tool results and summaries. dsh-refkeeper extracts references from the conversation you choose, checks their metadata against six scholarly registries and fills each entry with what the registries returned — the full author list, journal, volume and pages, publisher and DOI — turning them into traceable entries. Export BibTeX, Better BibTeX, RIS, CSL-JSON or Zotero CSL-JSON; render reference lists in GB/T 7714, APA 7 or IEEE; or generate LaTeX/Word citation macros. DataCite can search technical report numbers, and Open Library can find book candidates from ISBNs. A lookup hit is not verification: the title, year and first-author checks still apply, and an ISBN without a title remains quarantined. A registry disagreement is kept in quarantine instead of being treated as verified.
 
 ![The capture panel in the top-right corner](docs/images/panel-en.png)
 
@@ -26,13 +26,15 @@ If this plugin saves you time, a star on GitHub helps other people find it. If y
   in the entry is what the registry returned, not what the conversation
   happened to contain.
 - **Writes annotations.** After a capture, the model already running the session writes four short fields per entry: a summary, why the paper is relevant here, a supporting quote, and caveats. A quote that does not appear in the conversation is dropped.
-- **Exports.** BibTeX, RIS, explicit CSL-JSON, or both (BibTeX + RIS); reference lists in GB/T 7714, APA 7, and IEEE; and LaTeX/Word citation macros. Supply manuscript text with `--cite-text` (or MCP `citationText`) to order lists and macros by each identifier's first occurrence; without it, capture order is retained. The export can cover the last capture, the entries you ticked, or the whole library. PMIDs and PMCIDs go into the export as well.
+- **Exports.** BibTeX, RIS, explicit CSL-JSON, or both (BibTeX + RIS); reference lists in GB/T 7714, APA 7, and IEEE; and LaTeX/Word citation macros. Supply manuscript text with `--cite-text` (or MCP `citationText`) to order lists and macros by each identifier's first occurrence; without it, the host command retains capture order and MCP preserves the supplied reference order. The export can cover the last capture, the entries you ticked, or the whole library. PMIDs and PMCIDs go into the export as well.
 - **Audits the library.** Read-only reports summarize the main library and quarantine, and check supplied text for missing, uncited, or malformed numeric citations.
 - **Says where the references are stored.** After a capture the panel tells you how many references it stored and that they live in the workspace's `refs/refs.json`. The folder below is where the `.bib`, `.ris`, `.json`, and `.txt` export files are written, not where the library is.
 
 ## MCP server
 
 Version 0.2.2 also ships a standalone MCP server with eight tools: `ref_extract`, `ref_verify`, `ref_export`, `ref_library_list`, `ref_library_get`, `ref_library_save`, `ref_audit`, and `ref_consistency`. The audit tools are read-only; `ref_audit` summarizes the local library and `ref_consistency` checks caller-supplied text. The server is independent of DSH and shares its extraction, verification, export, audit, and `refs/` library formats; point both clients at the same library directory to share entries.
+
+MCP `ref_export` accepts `bibtex`, `bbt-bibtex`, `ris`, `csl-json`, `zotero-csl`, `gbt-7714`, `apa`, `ieee`, `citation-macro`, and `citation-macro-word`. Pass `citationText` for GB/T/APA/IEEE lists or citation macros to order them by the first occurrence of identifiers in the manuscript; when omitted, the supplied reference order is retained. Structured formats ignore `citationText`. The CLI-only `both` format remains BibTeX + RIS.
 
 There are two transports: local **stdio** (`refkeeper-mcp`) and **Streamable HTTP** (`refkeeper-mcp-http`). Stdio is the default for local clients. Start the HTTP server with:
 
@@ -244,11 +246,13 @@ The panel's **Export to** path is stored in `refs/settings.json` and must stay i
 1. Open a conversation that cited papers and open the capture panel above the composer.
 2. Choose the scope, then **Capture references**.
 3. The panel lists what was saved and what went to the ⚠ quarantine. Untick any entry you do not want.
-4. Choose BibTeX, RIS, or CSL-JSON, then **Export this capture**.
+4. Choose one or more export formats, then **Export this capture**.
 
 When the scan budget truncates a capture, the command and panel say that the newest complete messages totaling N characters were kept and older content was omitted. The saved batch retains the truncation flag and scanned character count.
 
 CSL-JSON exports standard CSL bibliographic fields. Refkeeper verification status is not a CSL-JSON field, so the export does not distinguish verified references from manual entries; keep the annotated record if you need that status.
+
+For a reference list or citation macro, supply manuscript text to order the output by the first occurrence of each identifier. Without citation text, `/refs export` retains capture order. Structured exports ignore citation text; `--format=both` remains BibTeX + RIS and cannot be combined with another format.
 
 The same steps as commands:
 
@@ -256,9 +260,11 @@ The same steps as commands:
 /refs capture --scope=all --save
 /refs export --format=both
 /refs export --format=csl-json
+/refs export --format=gbt-7714 --cite-text="The manuscript cites 10.1234/example here."
+/refs export --format=citation-macro-word --cite-text="The manuscript cites 10.1234/example here."
 ```
 
-Files are written to `refs/` inside the session's workspace. BibTeX, RIS and CSL-JSON files use `.bib`, `.ris` and `.json` extensions. To export into a specific folder, paste its path in the panel once; it is remembered in `refs/settings.json`. Folders outside the session workspace are refused, because the host only allows writes inside it.
+Files are written to `refs/` inside the session's workspace. BibTeX uses `.bib`, RIS uses `.ris`, CSL-JSON and Zotero CSL-JSON use `.json`, and reference lists and citation macros use `.txt`. To export into a specific folder, paste its path in the panel once; it is remembered in `refs/settings.json`. Folders outside the session workspace are refused, because the host only allows writes inside it.
 
 ## What the output looks like
 
@@ -346,8 +352,8 @@ Registry coverage for Chinese journals is thin: CNKI, Wanfang and CQVIP links ar
 | Book-link identifiers | LCCN, OCLC and Open Library ID now appear in the panel's identifier group and can be edited back into the reference record. |
 | Entry type | a dropdown of the seven types; free text fails silently at export time |
 | Manual entry | a skipped row can be completed here and stored |
-| Format | BibTeX, RIS, CSL-JSON, or both (BibTeX + RIS) |
-| Export to | where `.bib`, `.ris` and `.json` files are written; empty means `refs/exports/` |
+| Format | BibTeX, Better BibTeX, RIS, CSL-JSON, Zotero CSL-JSON, GB/T 7714, APA 7, IEEE, or LaTeX/Word citation macros |
+| Export to | where `.bib`, `.ris`, `.json` and `.txt` files are written; empty means `refs/exports/` |
 | Export this capture | writes the ticked entries |
 | Export all references | writes the whole library |
 
@@ -369,7 +375,7 @@ Opening a row gives you an independent edit page, with the fields grouped into i
 | Promote verified quarantine entries | `/refs promote [--ids=<payload>]` or `/refs promote --manual --reason=<text>` |
 | Edit one field | `/refs edit --id=<id> --payload=<base64url(json)>` |
 | Remove entries | `/refs remove <id\|doi\|arxiv>...` or `/refs remove --all --yes` |
-| Export | `/refs export [--format=bibtex\|ris\|csl-json\|both] [--all] [--ids=...] [--out=path]` |
+| Export | `/refs export [--format=bibtex\|bbt-bibtex\|ris\|csl-json\|zotero-csl\|gbt-7714\|apa\|ieee\|citation-macro\|citation-macro-word\|both] [--cite-text=<body>] [--all] [--ids=...] [--out=path]` |
 | Set the export folder | `/refs dir --set=<base64url(path)>` or `/refs dir --clear` |
 
 <details>
@@ -386,7 +392,7 @@ Opening a row gives you an independent edit page, with the fields grouped into i
 /refs promote [--ids=<payload>] [--manual --reason=<text>]
 /refs remove <id|doi|arxiv>... [--quarantine]
 /refs remove --all --yes [--quarantine]
-/refs export [--format=bibtex|ris|csl-json|both] [--out=path] [--include-quarantine]
+/refs export [--format=bibtex|bbt-bibtex|ris|csl-json|zotero-csl|gbt-7714|apa|ieee|citation-macro|citation-macro-word|both] [--cite-text=<body>] [--out=path] [--include-quarantine]
 /refs export [--ids=id,id] [--choose-dir] [--all]
 /refs dir [--set=<base64url(path)>|--clear]
 ```
@@ -396,6 +402,8 @@ Opening a row gives you an independent edit page, with the fields grouped into i
 Without `--save`, `/refs capture` only previews candidates. Export defaults to the
 last saved capture; `--all` exports the library instead. Long identifiers are
 passed base64url-encoded because real ids contain spaces, `<>`, `;` and parentheses.
+
+`--cite-text` is valid for GB/T 7714, APA 7, IEEE, and the LaTeX/Word citation-macro formats. It orders the reference list and macros by the first occurrence of each identifier in the supplied manuscript text. Without it, the host command keeps capture order. `--format=both` is the BibTeX + RIS shorthand and cannot be combined with another `--format` value.
 
 The same work is stored once even if both tables knew about it: a reference that
 quarantined first and was captured successfully later is merged by identity
@@ -412,7 +420,7 @@ export.
 | `ref_capture` | collect candidate references from the conversation |
 | `ref_verify` | check one identifier or title against the registries |
 | `ref_save` | store a reference with annotations you supply |
-| `ref_export` | write BibTeX/RIS for a batch, a selection, or the library; use `/refs export --format=csl-json` or the panel for CSL-JSON |
+| `ref_export` | render supplied references as BibTeX, Better BibTeX, RIS, CSL-JSON, Zotero CSL-JSON, GB/T 7714, APA 7, IEEE, or LaTeX/Word citation macros; `citationText` orders lists/macros by first identifier occurrence and is ignored by structured formats |
 | `ref_ping` | report which host services and registries are reachable |
 
 ## Files

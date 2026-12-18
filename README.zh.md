@@ -6,7 +6,7 @@
 
 **两种用法：** 本仓库既提供 DSH 插件（`npm install dsh-refkeeper`），也提供一个可以接入其他 AI 客户端的 MCP server。Claude Code、Codex/ChatGPT、WorkBuddy、Cursor 与 GitHub Copilot 可以从仓库的插件目录将其安装为插件；Antigravity、Gemini CLI、Claude Desktop 与 VS Code 则在客户端的 MCP 配置中加入一段配置即可。下面分别列出了每种客户端的写法。
 
-长篇研究对话中的引文常散落在不同轮次、工具结果和摘要里。dsh-refkeeper 会从你选定的对话中提取引用，用六个学术注册表核对元数据，并用注册表返回的信息补全条目——完整作者列表、期刊、卷期页、出版社与 DOI，再整理为可追溯的文献条目并支持注解及 BibTeX、RIS 和 CSL-JSON 导出。报告号可由 DataCite 搜索，ISBN 可由 Open Library 查找图书候选；查询命中不等于核验，仍须通过标题、年份和第一作者三项比对，只有 ISBN 而没有标题的条目仍会进入隔离区。注册表明确不一致的条目也会留在隔离区，不会被当成已核实文献。
+长篇研究对话中的引文常散落在不同轮次、工具结果和摘要里。dsh-refkeeper 会从你选定的对话中提取引用，用六个学术注册表核对元数据，并用注册表返回的信息补全条目——完整作者列表、期刊、卷期页、出版社与 DOI，再整理为可追溯的文献条目。可导出 BibTeX、Better BibTeX、RIS、CSL-JSON 或 Zotero CSL-JSON；生成 GB/T 7714、APA 7、IEEE 参考文献表；也可生成 LaTeX/Word 引用宏。报告号可由 DataCite 搜索，ISBN 可由 Open Library 查找图书候选；查询命中不等于核验，仍须通过标题、年份和第一作者三项比对，只有 ISBN 而没有标题的条目仍会进入隔离区。注册表明确不一致的条目也会留在隔离区，不会被当成已核实文献。
 
 ![右上角的捕获面板](docs/images/panel.png)
 
@@ -24,13 +24,15 @@
   —— 完整作者列表、期刊或出版社、卷、期与页码，以及 DOI。条目里留下的是注册表
   返回的内容，而不是对话里恰好写了的部分。
 - **生成注解**。捕获后，由当前会话使用的模型为每条写四个字段：摘要、与本书稿的关系、一段原文引证、注意事项。引证如果没在对话里逐字出现，会被丢弃。
-- **导出**。BibTeX、RIS、单独的 CSL-JSON，或两者（即 BibTeX + RIS）；GB/T 7714、APA 7、IEEE 参考文献表；以及 LaTeX/Word 引用宏。可通过 `--cite-text`（MCP 使用 `citationText`）提供书稿正文，按标识符首次出现顺序排列参考文献表和引用宏；不提供正文时保留捕获顺序。导出范围可以是最近一次捕获、你勾选的条目，或整个文献库。PMID 与 PMCID 会一起写进去。
+- **导出**。BibTeX、RIS、单独的 CSL-JSON，或两者（即 BibTeX + RIS）；GB/T 7714、APA 7、IEEE 参考文献表；以及 LaTeX/Word 引用宏。可通过 `--cite-text`（MCP 使用 `citationText`）提供书稿正文，按标识符首次出现顺序排列参考文献表和引用宏；不提供正文时，宿主命令保留捕获顺序，MCP 保留传入文献的顺序。导出范围可以是最近一次捕获、你勾选的条目，或整个文献库。PMID 与 PMCID 会一起写进去。
 - **审计文献库**。只读报告会汇总主库和隔离区，并检查指定文本中的数字引用是否缺失、未引用或格式错误。
 - **说清存到哪里**。捕获完成后，面板会告诉你这次存了多少条、存在工作区的 `refs/refs.json`；下面那个「导出到」是 `.bib`、`.ris`、`.json` 和 `.txt` 的输出目录，不是文献库。
 
 ## MCP server
 
 0.2.2 还提供独立 MCP server，包含八个工具：`ref_extract`、`ref_verify`、`ref_export`、`ref_library_list`、`ref_library_get`、`ref_library_save`、`ref_audit` 和 `ref_consistency`。审计工具均为只读；`ref_audit` 汇总本地文献库，`ref_consistency` 检查调用方提供的文本。它不依赖 DSH，并与 DSH 插件共用提取、核验、导出、审计逻辑和 `refs/` 文献库格式；把两边指向同一文献库目录即可共享条目。
+
+MCP `ref_export` 支持 `bibtex`、`bbt-bibtex`、`ris`、`csl-json`、`zotero-csl`、`gbt-7714`、`apa`、`ieee`、`citation-macro` 和 `citation-macro-word`。对 GB/T/APA/IEEE 参考文献表或引用宏传入 `citationText`，即可按标识符在书稿中的首次出现顺序排列；省略时保留传入文献的顺序。结构化格式会忽略 `citationText`。仅命令行支持 `both`，表示 BibTeX + RIS。
 
 两种传输方式：供本地客户端使用的 **stdio**（`refkeeper-mcp`），以及 **Streamable HTTP**（`refkeeper-mcp-http`）。stdio 是本地客户端的默认选择。启动 HTTP 服务：
 
@@ -240,11 +242,13 @@ BibTeX 条目可以一次贴很多条 —— 一段消息里的几个块会被�
 1. 打开引用过文献的那个对话，点开输入框上方的捕获面板。
 2. 选择范围，点**捕获文献**。
 3. 面板会列出哪些已入库、哪些进了 ⚠ 隔离区。取消勾选这次不需要的条目。
-4. 选择 BibTeX、RIS 或 CSL-JSON，点**导出本次捕获**。
+4. 选择一种或多种导出格式，点**导出本次捕获**。
 
 扫描预算截断捕获时，命令和面板会说明保留了最新的完整消息（合计 N 个字符），更早的内容未纳入；保存的批次也会保留截断标记和扫描字符数。
 
 CSL-JSON 导出包含标准 CSL 书目字段，但不包含 Refkeeper 的核验状态，因此无法在导出文件中区分已核验条目与手动条目；如需保留该状态，请留存带注解的记录。
+
+参考文献表和引用宏可通过 `--cite-text=<正文>` 按标识符首次出现的顺序排列；不提供正文时，`/refs export` 保留捕获顺序。结构化导出不受正文影响；`--format=both` 仍表示 BibTeX + RIS，不能与其他 `--format` 值混用。
 
 同样的事情用命令：
 
@@ -252,9 +256,11 @@ CSL-JSON 导出包含标准 CSL 书目字段，但不包含 Refkeeper 的核验�
 /refs capture --scope=all --save
 /refs export --format=both
 /refs export --format=csl-json
+/refs export --format=gbt-7714 --cite-text="书稿中首次提到 10.1234/example。"
+/refs export --format=citation-macro-word --cite-text="书稿中首次提到 10.1234/example。"
 ```
 
-文件写在会话工作区的 `refs/` 目录下。BibTeX、RIS 和 CSL-JSON 文件分别使用 `.bib`、`.ris` 和 `.json` 扩展名。要导出到别处，在面板里粘贴一次文件夹路径即可，之后记在 `refs/settings.json` 里。会话工作区之外的文件夹会被拒绝，因为宿主只允许写入工作区内。
+文件写在会话工作区的 `refs/` 目录下。BibTeX 使用 `.bib`，RIS 使用 `.ris`，CSL-JSON 与 Zotero CSL-JSON 使用 `.json`，参考文献表和引用宏使用 `.txt`。要导出到别处，在面板里粘贴一次文件夹路径即可，之后记在 `refs/settings.json` 里。会话工作区之外的文件夹会被拒绝，因为宿主只允许写入工作区内。
 
 ## 输出示例
 
@@ -342,8 +348,8 @@ GB/T 7714 格式的参考文献行与 APA、IEEE、BibTeX、Vancouver 一起解�
 | 图书链接标识符 | LCCN、OCLC 和 Open Library ID 现在会显示在标识信息组中，并可编辑后写回文献记录。 |
 | 条目类型 | 七种类型的下拉框；自由文本会在导出时静默失败 |
 | 手动入表 | 跳过的条目可以在这里补全元数据后入库 |
-| 导出格式 | BibTeX、RIS、CSL-JSON 或两者（BibTeX + RIS） |
-| 导出到 | `.bib`、`.ris` 和 `.json` 的输出目录；留空表示 `refs/exports/` |
+| 导出格式 | BibTeX、Better BibTeX、RIS、CSL-JSON、Zotero CSL-JSON、GB/T 7714、APA 7、IEEE 或 LaTeX/Word 引用宏 |
+| 导出到 | `.bib`、`.ris`、`.json` 和 `.txt` 的输出目录；留空表示 `refs/exports/` |
 | 导出本次捕获 | 写出勾选的条目 |
 | 导出全部文献 | 写出整个文献库 |
 
@@ -365,7 +371,7 @@ GB/T 7714 格式的参考文献行与 APA、IEEE、BibTeX、Vancouver 一起解�
 | 提升已核验的隔离条目 | `/refs promote [--ids=<payload>]` 或 `/refs promote --manual --reason=<text>` |
 | 修改一个字段 | `/refs edit --id=<id> --payload=<base64url(json)>` |
 | 删除条目 | `/refs remove <id\|doi\|arxiv>...` 或 `/refs remove --all --yes` |
-| 导出 | `/refs export [--format=bibtex\|ris\|csl-json\|both] [--all] [--ids=...] [--out=path]` |
+| 导出 | `/refs export [--format=bibtex\|bbt-bibtex\|ris\|csl-json\|zotero-csl\|gbt-7714\|apa\|ieee\|citation-macro\|citation-macro-word\|both] [--cite-text=<正文>] [--all] [--ids=...] [--out=path]` |
 | 设置导出文件夹 | `/refs dir --set=<base64url(path)>` 或 `/refs dir --clear` |
 
 <details>
@@ -382,7 +388,7 @@ GB/T 7714 格式的参考文献行与 APA、IEEE、BibTeX、Vancouver 一起解�
 /refs promote [--ids=<payload>] [--manual --reason=<text>]
 /refs remove <id|doi|arxiv>... [--quarantine]
 /refs remove --all --yes [--quarantine]
-/refs export [--format=bibtex|ris|csl-json|both] [--out=path] [--include-quarantine]
+/refs export [--format=bibtex|bbt-bibtex|ris|csl-json|zotero-csl|gbt-7714|apa|ieee|citation-macro|citation-macro-word|both] [--cite-text=<正文>] [--out=path] [--include-quarantine]
 /refs export [--ids=id,id] [--choose-dir] [--all]
 /refs dir [--set=<base64url(path)>|--clear]
 ```
@@ -391,6 +397,8 @@ GB/T 7714 格式的参考文献行与 APA、IEEE、BibTeX、Vancouver 一起解�
 
 不带 `--save` 时，`/refs capture` 只预览候选。导出默认只导最近一次捕获，加 `--all`
 导出整个库。较长的 id 用 base64url 传输，因为真实 id 里含空格、`<>`、`;` 和括号。
+
+`--cite-text` 仅适用于 GB/T 7714、APA 7、IEEE 参考文献表及 LaTeX/Word 引用宏；会根据书稿正文中标识符首次出现的顺序排列列表和宏。不提供正文时，宿主命令保留捕获顺序。`--format=both` 是 BibTeX + RIS 的简写，不能与其他 `--format` 值混用。
 
 同一篇文献不会在两处各存一份：先因故障进隔离区、后来捕获成功的条目会按身份
 （DOI、arXiv id、ISBN 或标题加年份）合并成一条；`remove` 与 `edit` 会同时作用于
@@ -405,7 +413,7 @@ GB/T 7714 格式的参考文献行与 APA、IEEE、BibTeX、Vancouver 一起解�
 | `ref_capture` | 从对话里收集候选文献 |
 | `ref_verify` | 对照注册表核对一个标识符或标题 |
 | `ref_save` | 保存一条文献，可附带自己写的注解 |
-| `ref_export` | 为一个批次、一组勾选或整个库写出 BibTeX/RIS；CSL-JSON 请用 `/refs export --format=csl-json` 或面板 |
+| `ref_export` | 将传入文献渲染为 BibTeX、Better BibTeX、RIS、CSL-JSON、Zotero CSL-JSON、GB/T 7714、APA 7、IEEE 或 LaTeX/Word 引用宏；`citationText` 按标识符首次出现顺序排列列表/宏，结构化格式忽略此参数 |
 | `ref_ping` | 报告哪些宿主服务和注册表可用 |
 
 ## 文件
