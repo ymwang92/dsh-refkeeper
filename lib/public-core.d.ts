@@ -297,6 +297,12 @@ export declare function orderReferences(refs: readonly StoredReference[]): Numbe
 /** Put cited stable IDs first, then append all other records in capture order. */
 export declare function orderReferencesByCitations(refs: readonly StoredReference[], citedOrder: readonly string[]): NumberedReference[];
 /**
+ * Order records by the first identifier mention in citation text. Unmatched
+ * records retain the standard capture-order fallback; IDs, not array indexes,
+ * bridge extracted aliases to persisted references.
+ */
+export declare function orderReferencesByCitationText(refs: readonly StoredReference[], citationText: string): NumberedReference[];
+/**
  * Render one reference in GB/T 7714-2015, APA 7, or IEEE plain-text form.
  * APA 7 lists up to 20 authors, then the first 19, an ellipsis, and the last;
  * GB/T and IEEE use the requested first-three-author shortening policy.
@@ -304,6 +310,8 @@ export declare function orderReferencesByCitations(refs: readonly StoredReferenc
 export declare function renderReference(ref: StoredReference, style: ReferenceStyle, number: number): string;
 /** Render a complete one-entry-per-line reference list, without a final newline. */
 export declare function renderReferenceList(refs: readonly StoredReference[], style: ReferenceStyle): string;
+/** Render a caller-supplied numbering/order, without re-sorting it. */
+export declare function renderOrderedReferenceList(ordered: readonly NumberedReference[], style: ReferenceStyle): string;
 /**
  * Text normalization shared by extraction, dedupe and (later) verification.
  *
@@ -441,7 +449,15 @@ export declare function renderZoteroCslJson(refs: readonly StoredReference[], ci
 type CitationMacroStyle = 'latex' | 'word';
 /** Render one independent citation macro per ordered reference. */
 export declare function renderCitationMacros(ordered: readonly NumberedReference[], style: CitationMacroStyle, citekeyStrategy?: CitekeyStrategy): string;
-export type ExportFormat = 'bibtex' | 'bbt-bibtex' | 'ris' | 'csl-json' | 'zotero-csl' | 'gbt-7714' | 'apa' | 'ieee';
+export type ExportFormat = 'bibtex' | 'bbt-bibtex' | 'ris' | 'csl-json' | 'zotero-csl' | 'gbt-7714' | 'apa' | 'ieee' | 'citation-macro' | 'citation-macro-word';
 export declare const EXPORT_EXTENSIONS: Record<ExportFormat, string>;
-export declare function renderExport(format: ExportFormat, refs: readonly StoredReference[], citekeyStrategy?: CitekeyStrategy): string;
+export interface RenderExportOptions {
+  /**
+   * Body text of the manuscript. When it carries identifiers (DOI, PMID,
+   * arXiv, …), the reference list and the citation macros are numbered in the
+   * order those identifiers first appear, instead of capture order.
+   */
+  readonly citationText?: string;
+}
+export declare function renderExport(format: ExportFormat, refs: readonly StoredReference[], citekeyStrategy?: CitekeyStrategy, options?: RenderExportOptions): string;
 export { type CitationMacroStyle, ConditionCheck, type LookupOptions, type LookupResult, type QuarantineState, REF_TYPES, ReasonCode, type RefAuthor, type RefType, SOURCE_IDS, SourceId, SourceRecord, type StoreState, type StoredReference, type VerificationClaim, VerificationReport, VerificationStatus, type VerifyOutcome, makeCiteKey, verifyCandidate };

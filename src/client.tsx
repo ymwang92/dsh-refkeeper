@@ -58,6 +58,8 @@ interface PanelState extends ExportFormatSelection {
   readonly open: boolean
   readonly scope: Scope
   readonly turns: number
+  /** Manuscript body used to number the reference list by citation order. */
+  readonly citationText: string
 }
 
 const INITIAL: PanelState = {
@@ -72,6 +74,9 @@ const INITIAL: PanelState = {
   gbt7714: false,
   apa: false,
   ieee: false,
+  citationMacro: false,
+  citationMacroWord: false,
+  citationText: '',
 }
 
 let state: PanelState = INITIAL
@@ -1010,6 +1015,8 @@ function captureLine(current: PanelState, save = true): string {
 
 function exportLine(current: PanelState, extra = ''): string {
   const parts = [exportFormatFlag(current), extra].filter((part) => part !== '')
+  const body = current.citationText.trim()
+  if (body !== '') parts.push(encodeFlag('cite-text', body))
   return `/refs export ${parts.join(' ')}`
 }
 
@@ -1594,6 +1601,34 @@ function CapturePanel(props: PanelProps): React.ReactElement | null {
             formatOption('gbt7714', text.formatGbt7714),
             formatOption('apa', text.formatApa),
             formatOption('ieee', text.formatIeee),
+            formatOption('citationMacro', text.formatCitationMacro),
+            formatOption('citationMacroWord', text.formatCitationMacroWord),
+          ),
+          React.createElement(
+            'label',
+            { style: { display: 'flex', flexDirection: 'column', gap: '3px', marginTop: '6px', flexShrink: 0 } },
+            React.createElement('span', { style: { opacity: 0.75 } }, text.citationOrderLabel),
+            React.createElement('textarea', {
+              value: current.citationText,
+              onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => {
+                setState({ citationText: event.target.value })
+              },
+              placeholder: text.citationOrderPlaceholder,
+              rows: 2,
+              spellCheck: false,
+              style: {
+                ...FIELD_STYLE,
+                resize: 'vertical',
+                minHeight: '44px',
+                fontFamily: 'inherit',
+                fontSize: UI_TOKENS.fontSize.caption,
+              },
+            }),
+            React.createElement(
+              'span',
+              { style: { fontSize: UI_TOKENS.fontSize.caption, color: UI_TOKENS.color.neutral } },
+              text.citationOrderHint,
+            ),
           ),
           React.createElement(
             'div',

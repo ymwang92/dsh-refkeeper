@@ -33,6 +33,11 @@ export interface Strings {
   readonly formatGbt7714: string
   readonly formatApa: string
   readonly formatIeee: string
+  readonly formatCitationMacro: string
+  readonly formatCitationMacroWord: string
+  readonly citationOrderLabel: string
+  readonly citationOrderHint: string
+  readonly citationOrderPlaceholder: string
   readonly captureTruncated: string
   readonly batchHeading: string
   readonly batchEmpty: string
@@ -152,6 +157,11 @@ export const EN: Strings = {
   formatGbt7714: 'GB/T 7714',
   formatApa: 'APA 7',
   formatIeee: 'IEEE',
+  formatCitationMacro: 'Citation macro (LaTeX)',
+  formatCitationMacroWord: 'Citation macro (Word)',
+  citationOrderLabel: 'Number by citation order',
+  citationOrderHint: 'Paste the manuscript body. Identifiers (DOI, PMID, arXiv, …) decide the order of the reference list and the macros.',
+  citationOrderPlaceholder: 'Paste the manuscript body here…',
   captureTruncated: 'Scan budget reached: the newest complete messages total {chars} characters; older content was omitted.',
   batchHeading: 'Last capture',
   batchEmpty: 'Nothing captured yet — the export buttons then fall back to the whole library.',
@@ -269,6 +279,11 @@ export const ZH: Strings = {
   formatGbt7714: 'GB/T 7714',
   formatApa: 'APA 7',
   formatIeee: 'IEEE',
+  formatCitationMacro: '引用宏 (LaTeX)',
+  formatCitationMacroWord: '引用宏 (Word)',
+  citationOrderLabel: '按引用顺序编号',
+  citationOrderHint: '粘贴正文。正文里的标识符（DOI、PMID、arXiv 等）决定参考文献表与引用宏的编号顺序。',
+  citationOrderPlaceholder: '在这里粘贴正文…',
   captureTruncated: '已达到扫描上限：保留的最新完整消息合计 {chars} 个字符；更早内容未纳入。',
   batchHeading: '最近一次捕获',
   batchEmpty: '还没有捕获记录；此时导出会退回整库。',

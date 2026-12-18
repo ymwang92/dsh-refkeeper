@@ -50,7 +50,7 @@ describe('reference-list rendering', () => {
     })
 
     expect(renderReference(entry, 'gbt-7714', 7)).toBe(
-      '[7] A O, B T, C T, 等. A reference title[J]. Journal of Examples, 2024, 12(3): 45–60. DOI:10.1234/example.',
+      '[7] A O, B T, C T, et al. A reference title[J]. Journal of Examples, 2024, 12(3): 45–60. DOI:10.1234/example.',
     )
   })
 
@@ -122,7 +122,7 @@ describe('reference-list rendering', () => {
       ],
     })
 
-    expect(renderReference(entry, 'gbt-7714', 3)).toContain('NIPPGEN F, MCGLYNN B L, EMANUEL R E, 等.')
+    expect(renderReference(entry, 'gbt-7714', 3)).toContain('NIPPGEN F, MCGLYNN B L, EMANUEL R E, et al.')
   })
 
   it('uses family as the Western surname and spaces initials for every given name', () => {

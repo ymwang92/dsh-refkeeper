@@ -4,7 +4,12 @@ import { renderRis } from './ris.ts'
 import { renderCslJson, renderZoteroCslJson } from './csl-json.ts'
 import { renderCitationMacros } from './citation-macros.ts'
 import { usefulAnnotationText } from '../core/annotation-text.ts'
-import { renderReferenceList } from '../core/reference-list.ts'
+import {
+  orderReferences,
+  orderReferencesByCitationText,
+  renderOrderedReferenceList,
+} from '../core/reference-list.ts'
+import type { NumberedReference } from '../core/reference-list.ts'
 import { stripMarkup } from '../core/text.ts'
 import type { StoredReference } from '../store/types.ts'
 
@@ -14,7 +19,17 @@ export { renderCslJson, renderZoteroCslJson } from './csl-json.ts'
 export { renderCitationMacros } from './citation-macros.ts'
 export type { CitationMacroStyle } from './citation-macros.ts'
 
-export type ExportFormat = 'bibtex' | 'bbt-bibtex' | 'ris' | 'csl-json' | 'zotero-csl' | 'gbt-7714' | 'apa' | 'ieee'
+export type ExportFormat =
+  | 'bibtex'
+  | 'bbt-bibtex'
+  | 'ris'
+  | 'csl-json'
+  | 'zotero-csl'
+  | 'gbt-7714'
+  | 'apa'
+  | 'ieee'
+  | 'citation-macro'
+  | 'citation-macro-word'
 
 export const EXPORT_EXTENSIONS: Record<ExportFormat, string> = {
   bibtex: 'bib',
@@ -25,6 +40,8 @@ export const EXPORT_EXTENSIONS: Record<ExportFormat, string> = {
   'gbt-7714': 'txt',
   apa: 'txt',
   ieee: 'txt',
+  'citation-macro': 'tex',
+  'citation-macro-word': 'txt',
 }
 
 /**
@@ -84,10 +101,36 @@ function cleanForExport(ref: StoredReference): StoredReference {
   }
 }
 
+export interface RenderExportOptions {
+  /**
+   * Body text of the manuscript. When it carries identifiers (DOI, PMID,
+   * arXiv, …), the reference list and the citation macros are numbered in the
+   * order those identifiers first appear, instead of capture order.
+   */
+  readonly citationText?: string
+}
+
+/**
+ * Order the records for the manuscript-facing formats.
+ *
+ * The structural exports deliberately ignore the body text: their byte output
+ * must stay stable for the same library, whatever the manuscript looks like.
+ */
+function orderForExport(
+  refs: readonly StoredReference[],
+  citationText: string | undefined,
+): NumberedReference[] {
+  const text = citationText?.trim() ?? ''
+  return text === ''
+    ? orderReferences(refs)
+    : orderReferencesByCitationText(refs, text)
+}
+
 export function renderExport(
   format: ExportFormat,
   refs: readonly StoredReference[],
   citekeyStrategy?: CitekeyStrategy,
+  options?: RenderExportOptions,
 ): string {
   const clean = refs.map(cleanForExport)
   if ((format === 'bibtex' || format === 'bbt-bibtex') && citekeyStrategy === 'unicode') {
@@ -98,5 +141,13 @@ export function renderExport(
   if (format === 'ris') return renderRis(clean)
   if (format === 'csl-json') return renderCslJson(clean)
   if (format === 'zotero-csl') return renderZoteroCslJson(clean, citekeyStrategy ?? 'unicode')
-  return renderReferenceList(clean, format)
+
+  const ordered = orderForExport(clean, options?.citationText)
+  if (format === 'citation-macro') {
+    return renderCitationMacros(ordered, 'latex', citekeyStrategy ?? 'unicode')
+  }
+  if (format === 'citation-macro-word') {
+    return renderCitationMacros(ordered, 'word', citekeyStrategy ?? 'unicode')
+  }
+  return renderOrderedReferenceList(ordered, format)
 }

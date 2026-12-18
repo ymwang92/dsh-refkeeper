@@ -43,8 +43,9 @@ export const STORE_USAGE = [
   '  /refs promote [--ids=<payload>] [--manual --reason=<text>]  reverify and move entries',
   '  /refs remove <id|doi|arxiv>... [--quarantine]      delete specific entries',
   '  /refs remove --all --yes [--quarantine]            empty the table',
-  '  /refs export [--format=bibtex|bbt-bibtex|ris|csl-json|zotero-csl|gbt-7714|apa|ieee|both] [--citekey=legacy|better-bibtex|unicode]',
+  '  /refs export [--format=bibtex|bbt-bibtex|ris|csl-json|zotero-csl|gbt-7714|apa|ieee|citation-macro|citation-macro-word|both] [--citekey=legacy|better-bibtex|unicode]',
   '  /refs export [--ids=id,id] [--choose-dir] [--all]  panel tick-box selection',
+  '  /refs export [--format=gbt-7714] [--cite-text="<body>"]  number by citation order',
   '  /refs dir [--set=<base64url(path)>|--clear]         default export folder',
   '  /refs settings [--payload=<base64url(json)>]         registry endpoints/privacy',
   '  /refs audit [--text="<body>"] [--no-uncited] [--json] read-only audit report',
@@ -101,6 +102,8 @@ export interface ParsedStoreCommand {
   readonly reason: string
   readonly text: string
   readonly hasText: boolean
+  /** `export --cite-text=…`: manuscript body used to number the reference list. */
+  readonly citationText: string
   readonly noUncited: boolean
   readonly jsonOutput: boolean
   readonly locale: 'zh' | 'en'
@@ -157,7 +160,7 @@ function decodeIdsPayload(payload: string): string[] | { readonly error: string 
  * for the slash command: anything that is not base64url-encoded JSON stays as
  * written.
  */
-function decodeReasonPayload(value: string): string {
+function decodeTextPayload(value: string): string {
   if (value === '') return ''
   try {
     const text = Buffer.from(value, 'base64url').toString('utf8')
@@ -199,6 +202,7 @@ export function parseStoreCommand(raw: string): ParsedStoreCommand | { readonly 
     reason: '',
     text: '',
     hasText: false,
+    citationText: '',
     noUncited: false,
     jsonOutput: false,
     locale: 'zh',
@@ -303,7 +307,7 @@ export function parseStoreCommand(raw: string): ParsedStoreCommand | { readonly 
       out.citekeyStrategy = strategy as CitekeyStrategy
       continue
     }
-    const format = /^--format=(bibtex|ris|csl-json|zotero-csl|bbt-bibtex|gbt-7714|apa|ieee|both)$/u.exec(token)
+    const format = /^--format=(bibtex|ris|csl-json|zotero-csl|bbt-bibtex|gbt-7714|apa|ieee|citation-macro|citation-macro-word|both)$/u.exec(token)
     if (format) {
       const requestedFormat = format[1] as ExportFormat | 'both'
       if (requestedFormat === 'both') {
@@ -319,6 +323,20 @@ export function parseStoreCommand(raw: string): ParsedStoreCommand | { readonly 
         out.format = formats[0] ?? requestedFormat
       }
       hasExplicitFormat = true
+      continue
+    }
+    const citeText = /^--cite-text=(.*)$/u.exec(token)
+    if (citeText) {
+      if (sub !== 'export') return { error: '--cite-text is valid only for export' }
+      out.citationText = decodeTextPayload(citeText[1] ?? '')
+      continue
+    }
+    if (token === '--cite-text') {
+      if (sub !== 'export') return { error: '--cite-text is valid only for export' }
+      const value = tokens[tokenIndex + 1]
+      if (value === undefined) return { error: '--cite-text needs a value' }
+      out.citationText = decodeTextPayload(value)
+      tokenIndex += 1
       continue
     }
     const outPath = /^--out=(.+)$/u.exec(token)
@@ -388,6 +406,18 @@ export function parseStoreCommand(raw: string): ParsedStoreCommand | { readonly 
   }
   if (sub === 'export' && out.format === 'both' && out.out !== '') {
     return { error: '--out needs a single --format; both formats write two files' }
+  }
+  if (sub === 'export' && out.citationText !== '') {
+    const requested = formatsForExport({ format: out.format, formats: out.formats })
+    const orderAware = requested.some((format) =>
+      format === 'gbt-7714'
+      || format === 'apa'
+      || format === 'ieee'
+      || format === 'citation-macro'
+      || format === 'citation-macro-word')
+    if (!orderAware) {
+      return { error: '--cite-text needs a reference-list or citation-macro format' }
+    }
   }
   if (out.chooseDir && sub !== 'export') return { error: '--choose-dir is valid only for export' }
   if (out.chooseDir && out.out !== '') return { error: '--choose-dir cannot be combined with --out' }
@@ -997,6 +1027,8 @@ export interface ExportOptions {
   readonly ids?: readonly string[]
   /** Export the whole library instead of the last capture batch. */
   readonly all?: boolean
+  /** Manuscript body; its identifiers decide the numbering order. */
+  readonly citationText?: string
 }
 
 function formatsForExport(options: Pick<ExportOptions, 'format' | 'formats'>): ExportFormat[] {
@@ -1046,6 +1078,7 @@ export async function exportLibrary(
     format: options.format,
     out: options.out ?? '',
     includeQuarantine: options.includeQuarantine ?? false,
+    citationText: options.citationText ?? '',
   }
   const now = deps.now?.() ?? new Date().toISOString()
   const settings = await readStoreSettings(deps.workspace)
@@ -1061,6 +1094,7 @@ export async function exportLibrary(
           includeQuarantine: parsed.includeQuarantine,
           all: options.all ?? false,
           ids: options.ids ?? [],
+          citationText: parsed.citationText,
         },
         deps,
         settings.defaultExportDir,
@@ -1108,7 +1142,9 @@ export async function exportLibrary(
             existsSync(insideWorkspace(deps.workspace, candidate)),
           )
     const full = insideWorkspace(deps.workspace, target)
-    const text = renderExport(format, refs, citekeyStrategyForExport(options, format, settings.citekeyStrategy))
+    const text = renderExport(format, refs, citekeyStrategyForExport(options, format, settings.citekeyStrategy), {
+      citationText: parsed.citationText,
+    })
     await writeFileAtomic(full, text)
     written.push(`${full} (${String(Buffer.byteLength(text, 'utf8'))} B)`)
   }
@@ -1124,7 +1160,7 @@ export async function exportLibrary(
 }
 
 async function exportToChosenDirectory(
-  options: Pick<ExportOptions, 'format' | 'formats' | 'citekeyStrategy' | 'includeQuarantine' | 'all' | 'ids'>,
+  options: Pick<ExportOptions, 'format' | 'formats' | 'citekeyStrategy' | 'includeQuarantine' | 'all' | 'ids' | 'citationText'>,
   deps: StoreCommandDeps,
   presetDirectory?: string,
 ): Promise<StoreCommandResult> {
@@ -1206,7 +1242,9 @@ async function exportToChosenDirectory(
     const stem = `refs-${stamp(now)}`
     for (const format of formats) {
       const extension = EXPORT_EXTENSIONS[format]
-      const content = renderExport(format, refs, citekeyStrategyForExport(options, format, settings.citekeyStrategy))
+      const content = renderExport(format, refs, citekeyStrategyForExport(options, format, settings.citekeyStrategy), {
+        citationText: options.citationText ?? '',
+      })
       let written_ = ''
       // Two exports inside the same minute produce the same file name, and the
       // sandbox refuses to replace a file it was not asked to overwrite. Retry
@@ -2068,7 +2106,7 @@ export async function runStoreCommand(
       if (requested !== undefined && pool.length === 0) {
         return { kind: 'error', text: 'none of those ids are in quarantine; no entries were changed' }
       }
-      const reason = decodeReasonPayload(parsed.reason)
+      const reason = decodeTextPayload(parsed.reason)
       const candidates: StoredReference[] = []
       const rejected: string[] = []
       const failedVerifications: { readonly reference: StoredReference; readonly report: VerificationReport }[] = []

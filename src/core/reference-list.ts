@@ -1,4 +1,6 @@
 import { collapseSpace, hasCjk, stripMarkup } from './text.ts'
+import { extractIdentifiers, normalizeArxiv, normalizeDoi, normalizeIsbn } from './identifiers.ts'
+import type { IdentifierKind } from './identifiers.ts'
 import type { RefAuthor, RefType, StoredReference } from '../store/types.ts'
 
 export interface NumberedReference {
@@ -33,6 +35,11 @@ function withoutFinalPeriod(value: string): string {
 
 function cleanField(value: string | undefined): string {
   return withoutFinalPeriod(clean(value))
+}
+
+/** A trailing period would be read as part of the path, so it never survives. */
+function cleanUrl(value: string | undefined): string {
+  return withoutFinalPeriod(cleanUnescaped(value))
 }
 
 function compare(left: string, right: string): number {
@@ -79,6 +86,72 @@ export function orderReferencesByCitations(
     ordered.push(ref)
   }
   return ordered.map((ref, index) => ({ number: index + 1, ref }))
+}
+
+function canonicalIdentifier(kind: IdentifierKind, value: string): string {
+  switch (kind) {
+    case 'doi': return normalizeDoi(value)
+    case 'arxiv': return normalizeArxiv(value)
+    case 'pmid': return value.trim()
+    case 'pmcid': return value.trim().toUpperCase()
+    case 'isbn': return normalizeIsbn(value)
+    case 'lccn': return value.replace(/\s+/gu, '').toLowerCase()
+    case 'oclc': return value.trim()
+    case 'openlibrary': return value.trim().toUpperCase()
+    case 'report': return value.replace(/\s+/gu, '').toUpperCase()
+    case 'url': {
+      try {
+        const url = new URL(value)
+        url.hash = ''
+        return url.toString()
+      } catch {
+        return value.trim()
+      }
+    }
+  }
+}
+
+function identifiersFor(ref: StoredReference): readonly (readonly [IdentifierKind, string | undefined])[] {
+  return [
+    ['doi', ref.identifiers.doi],
+    ['arxiv', ref.identifiers.arxiv],
+    ['pmid', ref.identifiers.pmid],
+    ['pmcid', ref.identifiers.pmcid],
+    ['isbn', ref.identifiers.isbn],
+    ['lccn', ref.identifiers.lccn],
+    ['oclc', ref.identifiers.oclc],
+    ['openlibrary', ref.identifiers.openlibraryId],
+    ['report', ref.identifiers.reportNumber],
+    ['url', ref.url],
+  ]
+}
+
+/**
+ * Order records by the first identifier mention in citation text. Unmatched
+ * records retain the standard capture-order fallback; IDs, not array indexes,
+ * bridge extracted aliases to persisted references.
+ */
+export function orderReferencesByCitationText(
+  refs: readonly StoredReference[],
+  citationText: string,
+): NumberedReference[] {
+  const byIdentifier = new Map<string, string>()
+  for (const ref of refs) {
+    for (const [kind, raw] of identifiersFor(ref)) {
+      if (raw === undefined || raw.trim() === '') continue
+      const key = `${kind}:${canonicalIdentifier(kind, raw)}`
+      if (!byIdentifier.has(key)) byIdentifier.set(key, ref.id)
+    }
+  }
+
+  const citedIds = extractIdentifiers(citationText)
+    .map((hit, index) => ({ hit, index, offset: citationText.indexOf(hit.raw) }))
+    .filter(({ offset }) => offset >= 0)
+    .sort((left, right) => left.offset - right.offset || left.index - right.index)
+    .map(({ hit }) => byIdentifier.get(`${hit.kind}:${canonicalIdentifier(hit.kind, hit.value)}`))
+    .filter((id): id is string => id !== undefined)
+
+  return orderReferencesByCitations(refs, citedIds)
 }
 
 function initials(given: string, dotted = true): string {
@@ -163,11 +236,29 @@ function withFinalPeriod(value: string): string {
   return trimmed === '' ? '' : `${trimmed}.`
 }
 
+/**
+ * IEEE puts a comma straight after the author list, so the list keeps its own
+ * abbreviations ("B. L. McGlynn", "et al.") and only loses redundant trailing
+ * periods left by upstream metadata ("Shazeer, N..").
+ */
+function trimTrailingNamePeriod(value: string): string {
+  const trimmed = value.trimEnd()
+  if (/\.{2,}$/u.test(trimmed)) return trimmed.replace(/\.{2,}$/u, '.')
+  if (/[A-Z]\.$/u.test(trimmed)) return trimmed
+  if (/et al\.$/u.test(trimmed)) return trimmed
+  return trimmed.replace(/\.$/u, '')
+}
+
 function formattedAuthors(ref: StoredReference, style: ReferenceStyle): string {
   const names = ref.authors.map((author) => authorName(author, style)).filter(Boolean)
   if (style === 'apa') return apaAuthors(names)
   if (style === 'ieee') return ieeeAuthors(names)
-  if (names.length > 3) return `${names.slice(0, 3).join(', ')}, 等`
+  if (names.length > 3) {
+    // GB/T 7714 shortens to three authors, then adds "等" for Chinese works
+    // and "et al" for Western ones. The trailing period is added downstream.
+    const chinese = names.some((name) => hasCjk(name)) || hasCjk(clean(ref.title))
+    return `${names.slice(0, 3).join(', ')}, ${chinese ? '等' : 'et al'}`
+  }
   return names.join(', ')
 }
 
@@ -192,16 +283,16 @@ function volumeIssue(ref: StoredReference): string {
 function gbtMetadata(ref: StoredReference): string {
   const year = ref.year === undefined ? '' : String(ref.year)
   // Place is optional; joining only present values prevents a dangling colon.
-  const publisherName = clean(ref.publisher)
+  const publisherName = cleanField(ref.publisher)
   if (ref.type === 'book' || ref.type === 'report' || ref.type === 'thesis') {
-    const publisher = [clean(ref.publisherPlace), publisherName].filter(Boolean).join(': ')
+    const publisher = [cleanField(ref.publisherPlace), publisherName].filter(Boolean).join(': ')
     return [publisher, year].filter(Boolean).join(', ')
   }
 
   const container = cleanField(ref.containerTitle)
   const comparable = (value: string) => withoutFinalPeriod(value).normalize('NFKC').toLowerCase()
   const sameAsContainer = publisherName !== '' && container !== '' && comparable(publisherName) === comparable(container)
-  const publisher = sameAsContainer ? '' : [clean(ref.publisherPlace), publisherName].filter(Boolean).join(': ')
+  const publisher = sameAsContainer ? '' : [cleanField(ref.publisherPlace), publisherName].filter(Boolean).join(': ')
 
   const parts = [container, year, volumeIssue(ref)].filter(Boolean)
   let result = parts.join(', ')
@@ -219,7 +310,7 @@ function renderGbt(ref: StoredReference, number: number): string {
   const head = `[${number}] ${authors === '' ? '' : `${withFinalPeriod(authors)} `}${title}[${GB_T_TYPE[ref.type]}].`
   const metadata = gbtMetadata(ref)
   const identifier = doi(ref)
-  const url = identifier === '' ? cleanUnescaped(ref.url) : ''
+  const url = identifier === '' ? cleanUrl(ref.url) : ''
   const finalLink = identifier === '' ? url : withFinalPeriod(`DOI:${identifier}`)
   return `${head}${metadata === '' ? '' : ` ${withFinalPeriod(metadata)}`}${finalLink === '' ? '' : ` ${finalLink}`}`
 }
@@ -227,7 +318,7 @@ function renderGbt(ref: StoredReference, number: number): string {
 function apaMetadata(ref: StoredReference): string {
   const parts = [cleanField(ref.containerTitle), volumeIssue(ref), cleanField(ref.pages)].filter(Boolean)
   if (parts.length > 0) return parts.join(', ')
-  return clean(ref.publisher)
+  return cleanField(ref.publisher)
 }
 
 function renderApa(ref: StoredReference): string {
@@ -236,7 +327,7 @@ function renderApa(ref: StoredReference): string {
   const title = withoutFinalPeriod(clean(ref.title))
   const metadata = apaMetadata(ref)
   const identifier = doi(ref)
-  const url = identifier === '' ? cleanUnescaped(ref.url) : ''
+  const url = identifier === '' ? cleanUrl(ref.url) : ''
   const parts: string[] = []
   if (authors !== '') {
     parts.push(withFinalPeriod(authors))
@@ -258,7 +349,7 @@ function ieeeMetadata(ref: StoredReference): string[] {
   if (cleanField(ref.volume) !== '') parts.push(`vol. ${cleanField(ref.volume)}`)
   if (cleanField(ref.issue) !== '') parts.push(`no. ${cleanField(ref.issue)}`)
   if (cleanField(ref.pages) !== '') parts.push(`pp. ${cleanField(ref.pages)}`)
-  const publisher = [clean(ref.publisherPlace), clean(ref.publisher)].filter(Boolean).join(': ')
+  const publisher = [cleanField(ref.publisherPlace), cleanField(ref.publisher)].filter(Boolean).join(': ')
   if (publisher !== '') parts.push(publisher)
   if (ref.year !== undefined) parts.push(String(ref.year))
   return parts
@@ -267,10 +358,10 @@ function ieeeMetadata(ref: StoredReference): string[] {
 function renderIeee(ref: StoredReference, number: number): string {
   const authors = formattedAuthors(ref, 'ieee')
   const title = withoutFinalPeriod(clean(ref.title))
-  const head = `[${number}] ${authors === '' ? '' : `${authors}, `}${title === '' ? '' : `"${title}"`}`
+  const head = `[${number}] ${authors === '' ? '' : `${trimTrailingNamePeriod(authors)}, `}${title === '' ? '' : `"${title}"`}`
   const metadata = ieeeMetadata(ref)
   const identifier = doi(ref)
-  const url = identifier === '' ? cleanUnescaped(ref.url) : ''
+  const url = identifier === '' ? cleanUrl(ref.url) : ''
   let output = [head, ...metadata].filter(Boolean).join(', ')
   if (output !== '') output = withFinalPeriod(output)
   if (identifier !== '') output += `${output === '' ? '' : ' '}doi: ${identifier}.`
@@ -296,7 +387,15 @@ export function renderReference(ref: StoredReference, style: ReferenceStyle, num
 
 /** Render a complete one-entry-per-line reference list, without a final newline. */
 export function renderReferenceList(refs: readonly StoredReference[], style: ReferenceStyle): string {
-  return orderReferences(refs)
+  return renderOrderedReferenceList(orderReferences(refs), style)
+}
+
+/** Render a caller-supplied numbering/order, without re-sorting it. */
+export function renderOrderedReferenceList(
+  ordered: readonly NumberedReference[],
+  style: ReferenceStyle,
+): string {
+  return ordered
     .map(({ number, ref }) => renderReference(ref, style, number))
     .join('\n')
 }

@@ -7,28 +7,37 @@ export interface ExportFormatSelection {
   readonly gbt7714: boolean
   readonly apa: boolean
   readonly ieee: boolean
+  readonly citationMacro: boolean
+  readonly citationMacroWord: boolean
 }
 
 export type ExportFormatOption = keyof ExportFormatSelection
 
 const LIST_STYLES: readonly ExportFormatOption[] = ['gbt7714', 'apa', 'ieee']
 
+/** The citation macros are their own artifact, so they never cancel a format. */
+const MACRO_OPTIONS: readonly ExportFormatOption[] = ['citationMacro', 'citationMacroWord']
+
 /** Build the existing host flags while keeping reference-list styles exclusive. */
 export function exportFormatFlag(current: ExportFormatSelection): string {
-  if (current.gbt7714) return '--format=gbt-7714'
-  if (current.apa) return '--format=apa'
-  if (current.ieee) return '--format=ieee'
-  if (current.cslJson) return '--format=csl-json'
-  if (current.zoteroCsl) return '--format=zotero-csl'
+  const parts: string[] = []
+  if (current.citationMacro) parts.push('--format=citation-macro')
+  if (current.citationMacroWord) parts.push('--format=citation-macro-word')
 
-  const formats: string[] = []
-  if (current.bibtex && current.ris) formats.push('--format=both')
+  if (current.gbt7714) parts.push('--format=gbt-7714')
+  else if (current.apa) parts.push('--format=apa')
+  else if (current.ieee) parts.push('--format=ieee')
+  else if (current.cslJson) parts.push('--format=csl-json')
+  else if (current.zoteroCsl) parts.push('--format=zotero-csl')
   else {
-    if (current.bibtex) formats.push('--format=bibtex')
-    if (current.ris) formats.push('--format=ris')
+    if (current.bibtex && current.ris) parts.push('--format=both')
+    else {
+      if (current.bibtex) parts.push('--format=bibtex')
+      if (current.ris) parts.push('--format=ris')
+    }
+    if (current.bbtBibtex) parts.push('--format=bbt-bibtex')
   }
-  if (current.bbtBibtex) formats.push('--format=bbt-bibtex')
-  return formats.join(' ')
+  return parts.join(' ')
 }
 
 /** Select one new list style exclusively; legacy BibTeX/RIS combinations remain intact. */
@@ -37,6 +46,10 @@ export function toggleExportFormat(
   key: ExportFormatOption,
   checked: boolean,
 ): Partial<ExportFormatSelection> {
+  if (MACRO_OPTIONS.includes(key)) {
+    return checked ? { [key]: true } : { [key]: false }
+  }
+
   if (key === 'cslJson') {
     return checked
       ? { cslJson: true, zoteroCsl: false, bibtex: false, ris: false, bbtBibtex: false, gbt7714: false, apa: false, ieee: false }
@@ -69,7 +82,16 @@ export function toggleExportFormat(
 }
 
 export function hasExportFormat(current: ExportFormatSelection): boolean {
-  return current.bibtex || current.ris || current.bbtBibtex || current.cslJson || current.zoteroCsl || current.gbt7714 || current.apa || current.ieee
+  return current.bibtex
+    || current.ris
+    || current.bbtBibtex
+    || current.cslJson
+    || current.zoteroCsl
+    || current.gbt7714
+    || current.apa
+    || current.ieee
+    || current.citationMacro
+    || current.citationMacroWord
 }
 
 export function hasSelectedReferences(selectedCount: number): boolean {
