@@ -24,7 +24,7 @@
   —— 完整作者列表、期刊或出版社、卷、期与页码，以及 DOI。条目里留下的是注册表
   返回的内容，而不是对话里恰好写了的部分。
 - **生成注解**。捕获后，由当前会话使用的模型为每条写四个字段：摘要、与本书稿的关系、一段原文引证、注意事项。引证如果没在对话里逐字出现，会被丢弃。
-- **导出**。BibTeX、RIS、单独的 CSL-JSON，或两者（即 BibTeX + RIS）；GB/T 7714、APA 7、IEEE 参考文献表；以及 LaTeX/Word 引用宏。可通过 `--cite-text`（MCP 使用 `citationText`）提供书稿正文，按标识符首次出现顺序排列参考文献表和引用宏；不提供正文时，宿主命令保留捕获顺序，MCP 保留传入文献的顺序。导出范围可以是最近一次捕获、你勾选的条目，或整个文献库。PMID 与 PMCID 会一起写进去。
+- **导出**。BibTeX、RIS、单独的 CSL-JSON，或两者（即 BibTeX + RIS）；GB/T 7714、APA 7、IEEE 参考文献表；以及 LaTeX/Word 引用宏。可通过 `--cite-text`（MCP 使用 `citationText`）提供书稿正文，按标识符首次出现顺序排列参考文献表和引用宏；不提供正文时，宿主命令保留捕获顺序，MCP 保留传入文献的顺序。只有标识符指代具体文献，`[1]`、`(Smith, 2020)` 这类裸引用标记不会重排；该选项只在命令行与 MCP 提供，面板里没有。导出范围可以是最近一次捕获、你勾选的条目，或整个文献库。PMID 与 PMCID 会一起写进去。
 - **审计文献库**。只读报告会汇总主库和隔离区，并检查指定文本中的数字引用是否缺失、未引用或格式错误。
 - **说清存到哪里**。捕获完成后，面板会告诉你这次存了多少条、存在工作区的 `refs/refs.json`；下面那个「导出到」是 `.bib`、`.ris`、`.json`、`.txt` 和 `.tex` 的输出目录，不是文献库。
 
@@ -32,7 +32,7 @@
 
 0.2.2 还提供独立 MCP server，包含八个工具：`ref_extract`、`ref_verify`、`ref_export`、`ref_library_list`、`ref_library_get`、`ref_library_save`、`ref_audit` 和 `ref_consistency`。审计工具均为只读；`ref_audit` 汇总本地文献库，`ref_consistency` 检查调用方提供的文本。它不依赖 DSH，并与 DSH 插件共用提取、核验、导出、审计逻辑和 `refs/` 文献库格式；把两边指向同一文献库目录即可共享条目。
 
-MCP `ref_export` 支持 `bibtex`、`bbt-bibtex`、`ris`、`csl-json`、`zotero-csl`、`gbt-7714`、`apa`、`ieee`、`citation-macro` 和 `citation-macro-word`。对 GB/T/APA/IEEE 参考文献表或引用宏传入 `citationText`，即可按标识符在书稿中的首次出现顺序排列；省略时保留传入文献的顺序。结构化格式会忽略 `citationText`。仅命令行支持 `both`，表示 BibTeX + RIS。
+MCP `ref_export` 支持 `bibtex`、`bbt-bibtex`、`ris`、`csl-json`、`zotero-csl`、`gbt-7714`、`apa`、`ieee`、`citation-macro` 和 `citation-macro-word`。对 GB/T/APA/IEEE 参考文献表或引用宏传入 `citationText`，即可按标识符在书稿中的首次出现顺序排列；省略时保留传入文献的顺序。结构化格式会忽略 `citationText`。仅命令行支持 `both`，表示 BibTeX + RIS。只有标识符指代具体文献，`[1]`、`(Smith, 2020)` 这类裸引用标记不会重排；该选项只在命令行与 MCP 提供，面板里没有。
 
 两种传输方式：供本地客户端使用的 **stdio**（`refkeeper-mcp`），以及 **Streamable HTTP**（`refkeeper-mcp-http`）。stdio 是本地客户端的默认选择。启动 HTTP 服务：
 

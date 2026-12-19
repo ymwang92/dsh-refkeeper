@@ -198,6 +198,22 @@ fields 里」。**★ 以后往 FIELDS 加字段，必须同时加进分组 ★�
    这种写法会误报 —— `ls` 失败就走 `||` 分支。**要判断文件在不在，用 `test -e` 并
    单独看它的退出码，别信 `&&` / `||` 的组合。**
 
+## ★ 改完宿主端代码，必须完全重启 DSH 才生效 ★
+
+宿主进程（Node）启动时就把 `lib/*.js` 读进内存了。`lib/` 是软链到本仓库的
+（`~/.dsh/profiles/<profile>/node_modules/dsh-refkeeper`），所以 `git pull` 或
+`npm run build` 之后**磁盘上的代码是新的，进程里跑的还是旧的**。
+
+**这个不对称很容易被误判成代码 bug**：
+
+- **客户端 bundle**（`lib/client.js`，面板 UI）每次打开面板都重新加载 ⇒ 面板显示的是新代码；
+- **宿主端**（`lib/store-command.js`，`/refs …` 命令）常驻内存 ⇒ 跑的是旧代码。
+
+2026-12-18 的实例：面板里已经出现「引用宏 (LaTeX)」复选框，点导出却报
+`unknown option "--format=citation-macro"`。对照报错里的 usage 文本与
+`git show b27b0d1:src/host/store-command.ts` 逐字相同，才定位到进程停留在旧提交上。
+**判据：把报错里的 usage 文本和某个 commit 的版本对一下，能对上就是没重启。**
+
 
 
 **B2 核验与存储层已完成**：标签式 PMID / PMCID 识别、PubMed ESummary / PMCID crosswalk、共享 cache / timeout / retry、可选存储字段与面板编辑/显示均已交付。`SCHEMA_VERSION=1`，`referenceIdentityKey`、`referenceId` 与既有去重行为保持不变；PMID / PMCID 不参与 identity。真实库验收由用户执行。

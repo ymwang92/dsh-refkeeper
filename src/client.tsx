@@ -1015,6 +1015,10 @@ function captureLine(current: PanelState, save = true): string {
 
 function exportLine(current: PanelState, extra = ''): string {
   const parts = [exportFormatFlag(current), extra].filter((part) => part !== '')
+  // The panel has no manuscript-body box: a paper's prose rarely carries
+  // identifiers, so the field stayed empty and only the CLI and the MCP tool
+  // can order a list by citation. The branch stays so that a future source of
+  // body text needs no change here.
   const body = current.citationText.trim()
   if (body !== '') parts.push(encodeFlag('cite-text', body))
   return `/refs export ${parts.join(' ')}`
@@ -1603,32 +1607,6 @@ function CapturePanel(props: PanelProps): React.ReactElement | null {
             formatOption('ieee', text.formatIeee),
             formatOption('citationMacro', text.formatCitationMacro),
             formatOption('citationMacroWord', text.formatCitationMacroWord),
-          ),
-          React.createElement(
-            'label',
-            { style: { display: 'flex', flexDirection: 'column', gap: '3px', marginTop: '6px', flexShrink: 0 } },
-            React.createElement('span', { style: { opacity: 0.75 } }, text.citationOrderLabel),
-            React.createElement('textarea', {
-              value: current.citationText,
-              onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => {
-                setState({ citationText: event.target.value })
-              },
-              placeholder: text.citationOrderPlaceholder,
-              rows: 2,
-              spellCheck: false,
-              style: {
-                ...FIELD_STYLE,
-                resize: 'vertical',
-                minHeight: '44px',
-                fontFamily: 'inherit',
-                fontSize: UI_TOKENS.fontSize.caption,
-              },
-            }),
-            React.createElement(
-              'span',
-              { style: { fontSize: UI_TOKENS.fontSize.caption, color: UI_TOKENS.color.neutral } },
-              text.citationOrderHint,
-            ),
           ),
           React.createElement(
             'div',

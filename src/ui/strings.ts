@@ -35,6 +35,11 @@ export interface Strings {
   readonly formatIeee: string
   readonly formatCitationMacro: string
   readonly formatCitationMacroWord: string
+  /**
+   * The panel has no manuscript-body box, so these three are unused for now.
+   * They stay because `--cite-text` still works on the command line and
+   * through the MCP tool, and a future source of body text would want them.
+   */
   readonly citationOrderLabel: string
   readonly citationOrderHint: string
   readonly citationOrderPlaceholder: string

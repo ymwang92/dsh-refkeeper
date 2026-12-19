@@ -26,7 +26,7 @@ If this plugin saves you time, a star on GitHub helps other people find it. If y
   in the entry is what the registry returned, not what the conversation
   happened to contain.
 - **Writes annotations.** After a capture, the model already running the session writes four short fields per entry: a summary, why the paper is relevant here, a supporting quote, and caveats. A quote that does not appear in the conversation is dropped.
-- **Exports.** BibTeX, RIS, explicit CSL-JSON, or both (BibTeX + RIS); reference lists in GB/T 7714, APA 7, and IEEE; and LaTeX/Word citation macros. Supply manuscript text with `--cite-text` (or MCP `citationText`) to order lists and macros by each identifier's first occurrence; without it, the host command retains capture order and MCP preserves the supplied reference order. The export can cover the last capture, the entries you ticked, or the whole library. PMIDs and PMCIDs go into the export as well.
+- **Exports.** BibTeX, RIS, explicit CSL-JSON, or both (BibTeX + RIS); reference lists in GB/T 7714, APA 7, and IEEE; and LaTeX/Word citation macros. Supply manuscript text with `--cite-text` (or MCP `citationText`) to order lists and macros by each identifier's first occurrence; without it, the host command retains capture order and MCP preserves the supplied reference order. Only identifiers name a reference, so a bare marker such as `[1]` or `(Smith, 2020)` reorders nothing; that option lives on the command line and the MCP tool, not in the panel. The export can cover the last capture, the entries you ticked, or the whole library. PMIDs and PMCIDs go into the export as well.
 - **Audits the library.** Read-only reports summarize the main library and quarantine, and check supplied text for missing, uncited, or malformed numeric citations.
 - **Says where the references are stored.** After a capture the panel tells you how many references it stored and that they live in the workspace's `refs/refs.json`. The folder below is where the `.bib`, `.ris`, `.json`, `.txt` and `.tex` export files are written, not where the library is.
 
@@ -252,7 +252,7 @@ When the scan budget truncates a capture, the command and panel say that the new
 
 CSL-JSON exports standard CSL bibliographic fields. Refkeeper verification status is not a CSL-JSON field, so the export does not distinguish verified references from manual entries; keep the annotated record if you need that status.
 
-For a reference list or citation macro, supply manuscript text to order the output by the first occurrence of each identifier. Without citation text, `/refs export` retains capture order. Structured exports ignore citation text; `--format=both` remains BibTeX + RIS and cannot be combined with another format.
+The reference-list and citation-macro formats come out in capture order. To order them by the manuscript instead, hand the body to `--cite-text` on the command line (or `citationText` to the MCP tool): identifiers in it — DOI, PMID, `arXiv:`, ISBN — decide the order, while a plain marker such as `[1]` names no reference and reorders nothing. Structured exports ignore citation text; `--format=both` remains BibTeX + RIS and cannot be combined with another format.
 
 The same steps as commands:
 
