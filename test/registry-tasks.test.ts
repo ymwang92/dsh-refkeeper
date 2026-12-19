@@ -13,7 +13,9 @@ describe('registry route planner', () => {
   })
 
   it('routes exact identifiers before title search', () => {
-    expect(planRegistryTasks({ arxivId: '2401.12345v2', title: 'ignored' }).map((task) => task.source)).toEqual(['arxiv'])
+    // An arXiv paper also has a DataCite DOI, whose record names the authors
+    // in a structured form the arXiv feed lacks.
+    expect(planRegistryTasks({ arxivId: '2401.12345v2', title: 'ignored' }).map((task) => task.source)).toEqual(['arxiv', 'datacite'])
     expect(planRegistryTasks({ pmid: '25882522', title: 'ignored' }).map((task) => task.source)).toEqual(['pubmed'])
     const pmc = planRegistryTasks({ pmcid: 'PMC7840891', title: 'ignored' })
     expect(pmc).toMatchObject([{ source: 'pubmed', basis: 'id', pmcid: 'PMC7840891' }])

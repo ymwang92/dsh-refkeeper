@@ -229,11 +229,14 @@ export function parseDataciteWork(raw: unknown): SourceRecord | undefined {
   const authors = Array.isArray(attributes['creators'])
     ? attributes['creators'].flatMap((creator) => {
         if (!isRecord(creator)) return []
-        const name = typeof creator['name'] === 'string' ? creator['name'] : ''
-        if (name !== '') return [name]
+        // The structured names come first: "Vaswani, Ashish" survives as a
+        // family/given pair, while a flat "Ashish Vaswani" cannot be split
+        // without guessing which word is the surname.
         const family = typeof creator['familyName'] === 'string' ? creator['familyName'] : ''
         const given = typeof creator['givenName'] === 'string' ? creator['givenName'] : ''
-        return family === '' ? [] : [given === '' ? family : `${family}, ${given}`]
+        if (family !== '') return [given === '' ? family : `${family}, ${given}`]
+        const name = typeof creator['name'] === 'string' ? creator['name'] : ''
+        return name === '' ? [] : [name]
       })
     : []
   const types = isRecord(attributes['types']) ? attributes['types'] : undefined

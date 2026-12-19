@@ -107,6 +107,8 @@ export interface Strings {
   readonly fieldOpenlibraryId: string
   readonly fieldUrl: string
   readonly registrySettingsHeading: string
+  /** Label of the same button while the registry settings are open. */
+  readonly registrySettingsBack: string
   readonly registrySettingsHint: string
   readonly registryPrivateMode: string
   readonly registryPrivateModeHelp: string
@@ -229,6 +231,7 @@ export const EN: Strings = {
   fieldOpenlibraryId: 'Open Library ID',
   fieldUrl: 'URL',
   registrySettingsHeading: 'Registry settings',
+  registrySettingsBack: 'Back',
   registrySettingsHint: 'Base URLs only; registry paths are appended automatically. Leave defaults unchanged to use public endpoints.',
   registryPrivateMode: 'Private mode (no registry requests)',
   registryPrivateModeHelp: 'When enabled, captures are stored as manual and explicitly not verified; no registry requests are sent.',
@@ -351,6 +354,7 @@ export const ZH: Strings = {
   fieldOpenlibraryId: 'Open Library ID',
   fieldUrl: 'URL',
   registrySettingsHeading: '注册源设置',
+  registrySettingsBack: '返回',
   registrySettingsHint: '仅填写基础 URL；系统会自动追加注册源路径。保留默认地址即可使用公共端点。',
   registryPrivateMode: '隐私模式（不发送注册源请求）',
   registryPrivateModeHelp: '启用后，捕获条目会标记为人工且明确显示未核验；不会发送任何注册源请求。',

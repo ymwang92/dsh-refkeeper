@@ -38,6 +38,15 @@ export interface RegistryTaskDescriptor {
   readonly pmcid?: string | undefined;
 }
 /**
+ * Every arXiv paper carries a DataCite DOI under the `10.48550/arXiv.` prefix.
+ *
+ * The arXiv feed itself exposes nothing but full names, so a reference list
+ * built from it alone cannot name an author as "VASWANI A". The DataCite
+ * record holds the structured `givenName`/`familyName` pair that the reference
+ * styles need.
+ */
+export declare function arxivDoi(arxivId: string): string;
+/**
  * Plan registry work for one identity. This is deliberately pure: network,
  * timeout, retry, cache and response parsing behavior belongs to verify.
  */

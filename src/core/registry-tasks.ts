@@ -1,4 +1,4 @@
-import { isValidIsbn10, isValidIsbn13 } from './identifiers.ts'
+import { isValidIsbn10, isValidIsbn13, normalizeArxiv } from './identifiers.ts'
 import type { RegistryId } from './registry-settings.ts'
 import {
   arxivIdUrl,
@@ -38,6 +38,18 @@ export interface RegistryTaskDescriptor {
 }
 
 /**
+ * Every arXiv paper carries a DataCite DOI under the `10.48550/arXiv.` prefix.
+ *
+ * The arXiv feed itself exposes nothing but full names, so a reference list
+ * built from it alone cannot name an author as "VASWANI A". The DataCite
+ * record holds the structured `givenName`/`familyName` pair that the reference
+ * styles need.
+ */
+export function arxivDoi(arxivId: string): string {
+  return `10.48550/arXiv.${normalizeArxiv(arxivId)}`
+}
+
+/**
  * Plan registry work for one identity. This is deliberately pure: network,
  * timeout, retry, cache and response parsing behavior belongs to verify.
  */
@@ -63,7 +75,10 @@ export function planRegistryTasks(
     ]
   }
   if (arxivId !== undefined && arxivId !== '') {
-    return [{ source: 'arxiv', url: arxivIdUrl(arxivId, options), basis: 'id' }]
+    return [
+      { source: 'arxiv', url: arxivIdUrl(arxivId, options), basis: 'id' },
+      { source: 'datacite', url: dataciteDoiUrl(arxivDoi(arxivId), options), basis: 'doi' },
+    ]
   }
   if (hasPubMedId) {
     return [{ source: 'pubmed', url: pubmedIdUrl(pmid, options), basis: 'id' }]

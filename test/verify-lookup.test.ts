@@ -161,7 +161,7 @@ describe('lookupRecords', () => {
     let calls = 0
     const delays: number[] = []
     const lookup = await lookupRecords(
-      { arxivId: '2301.00001' },
+      { pmid: '25882522' },
       {
         fetcher: async () => {
           calls += 1
@@ -180,7 +180,7 @@ describe('lookupRecords', () => {
   it('caps fallback backoff at four seconds', async () => {
     const delays: number[] = []
     await lookupRecords(
-      { arxivId: '2301.00001' },
+      { pmid: '25882522' },
       {
         fetcher: async () => respond(429, 'slow down'),
         retries: 5,
@@ -207,7 +207,7 @@ describe('lookupRecords', () => {
     let calls = 0
     const delays: number[] = []
     const lookup = await lookupRecords(
-      { arxivId: '2301.00001' },
+      { pmid: '25882522' },
       {
         fetcher: async () => {
           calls += 1
@@ -222,7 +222,7 @@ describe('lookupRecords', () => {
     expect(delays).toEqual([])
     expect(lookup.records).toEqual([])
     expect(lookup.errors).toEqual([])
-    expect(lookup.answered).toEqual(['arxiv'])
+    expect(lookup.answered).toEqual(['pubmed'])
   })
 
   it('aborts all in-flight requests when the total lookup budget expires', async () => {
@@ -388,7 +388,10 @@ describe('lookupRecords', () => {
         isbn: '9780306406157',
         title: 'A lower-priority title',
       },
-      expected: [arxivIdUrl('2301.00001')],
+      expected: [
+        arxivIdUrl('2301.00001'),
+        dataciteDoiUrl('10.48550/arXiv.2301.00001'),
+      ],
     },
     {
       label: 'prefers PMID over PMCID and all lower-priority identifiers and title',

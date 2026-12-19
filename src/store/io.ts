@@ -71,7 +71,17 @@ function authors(value: unknown): RefAuthor[] {
   const out: RefAuthor[] = []
   for (const item of value) {
     if (typeof item === 'string' && item.trim() !== '') {
-      out.push({ literal: item.trim() })
+      const value = item.trim()
+      // "Family, Given" is how the registries spell a structured name, and the
+      // comma is what makes it safe to split — a flat "Given Family" is not.
+      const comma = value.indexOf(',')
+      const family = comma > 0 ? value.slice(0, comma).trim() : ''
+      const given = comma > 0 ? value.slice(comma + 1).trim() : ''
+      if (family !== '' && given !== '') {
+        out.push({ family, given })
+        continue
+      }
+      out.push({ literal: value })
       continue
     }
     if (!isRecord(item)) continue

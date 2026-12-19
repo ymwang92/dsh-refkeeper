@@ -1485,10 +1485,13 @@ function CapturePanel(props: PanelProps): React.ReactElement | null {
                     setSettingsOpen(next)
                     if (next) submitRegistrySettings('load')
                   },
-                  style: { ...BASE_BUTTON, height: '24px', padding: '0 6px' },
-                },
-                text.registrySettingsHeading,
-              ),
+style: { ...BASE_BUTTON, height: '24px', padding: '0 6px' },
+              },
+              // The same control opens and closes the settings, so its label has
+              // to say which way it goes; "Registry settings" twice left users
+              // guessing how to get back.
+              settingsOpen ? text.registrySettingsBack : text.registrySettingsHeading,
+            ),
               React.createElement(
                 'button',
                 { type: 'button', onClick: () => setState({ open: false }), style: { ...BASE_BUTTON, height: '24px', padding: '0 6px' } },
