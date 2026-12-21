@@ -2,6 +2,7 @@ import { collapseSpace, hasCjk, stripMarkup } from './text.ts'
 import { extractIdentifiers, normalizeArxiv, normalizeDoi, normalizeIsbn } from './identifiers.ts'
 import type { IdentifierKind } from './identifiers.ts'
 import type { RefAuthor, RefType, StoredReference } from '../store/types.ts'
+import { makeCiteKey, type CitekeyStrategy } from '../export/citekey.ts'
 
 export interface NumberedReference {
   readonly number: number
@@ -134,6 +135,7 @@ function identifiersFor(ref: StoredReference): readonly (readonly [IdentifierKin
 export function orderReferencesByCitationText(
   refs: readonly StoredReference[],
   citationText: string,
+  citekeyStrategy?: CitekeyStrategy,
 ): NumberedReference[] {
   const byIdentifier = new Map<string, string>()
   for (const ref of refs) {
@@ -144,12 +146,51 @@ export function orderReferencesByCitationText(
     }
   }
 
-  const citedIds = extractIdentifiers(citationText)
-    .map((hit, index) => ({ hit, index, offset: citationText.indexOf(hit.raw) }))
-    .filter(({ offset }) => offset >= 0)
-    .sort((left, right) => left.offset - right.offset || left.index - right.index)
-    .map(({ hit }) => byIdentifier.get(`${hit.kind}:${canonicalIdentifier(hit.kind, hit.value)}`))
-    .filter((id): id is string => id !== undefined)
+  const occurrences: { id: string; offset: number; order: number }[] = []
+  let parseOrder = 0
+  for (const hit of extractIdentifiers(citationText)) {
+    const offset = citationText.indexOf(hit.raw)
+    if (offset < 0) continue
+    const id = byIdentifier.get(`${hit.kind}:${canonicalIdentifier(hit.kind, hit.value)}`)
+    if (id !== undefined) occurrences.push({ id, offset, order: parseOrder })
+    parseOrder += 1
+  }
+
+  const strategies: readonly CitekeyStrategy[] = citekeyStrategy === undefined
+    ? ['legacy', 'better-bibtex', 'unicode']
+    : [citekeyStrategy]
+  const idsByKey = new Map<string, Set<string>>()
+  for (const strategy of strategies) {
+    const taken = new Set<string>()
+    for (const { ref } of orderReferences(refs)) {
+      const key = makeCiteKey(ref, taken, strategy)
+      taken.add(key)
+      const ids = idsByKey.get(key) ?? new Set<string>()
+      ids.add(ref.id)
+      idsByKey.set(key, ids)
+    }
+  }
+
+  const citeCommand = /\\(cite|citep|citet|citealp|citeauthor|citeyear|nocite)\*?(?:\s*\[[^\]]*\]){0,2}\s*\{([^{}]*)\}/gu
+  for (const match of citationText.matchAll(citeCommand)) {
+    const commandOffset = match.index
+    const command = match[1]
+    const body = match[2]
+    if (commandOffset === undefined || command === undefined || body === undefined) continue
+    let withinGroupOffset = match[0].lastIndexOf('{') + 1
+    for (const rawKey of body.split(',')) {
+      const key = rawKey.trim()
+      const offset = commandOffset + withinGroupOffset + rawKey.search(/\S/u)
+      withinGroupOffset += rawKey.length + 1
+      if (key === '' || (command === 'nocite' && key === '*')) continue
+      const ids = idsByKey.get(key)
+      if (ids?.size === 1) occurrences.push({ id: [...ids][0]!, offset, order: parseOrder++ })
+    }
+  }
+
+  const citedIds = occurrences
+    .sort((left, right) => left.offset - right.offset || left.order - right.order)
+    .map(({ id }) => id)
 
   return orderReferencesByCitations(refs, citedIds)
 }

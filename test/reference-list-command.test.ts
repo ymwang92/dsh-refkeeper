@@ -103,4 +103,23 @@ describe('reference-list export command integration', () => {
     expect(output).toBe(renderExport('gbt-7714', references, undefined, { citationText }))
     expect(output.indexOf('Beta reference')).toBeLessThan(output.indexOf('Alpha reference'))
   })
+
+  it('routes citekey ordering through runStoreCommand and reads the written output', async () => {
+    const alpha = reference('10.1234/alpha', 'Alpha reference')
+    const beta = { ...reference('10.1234/beta', 'Beta reference'), bibtexKey: 'example2024Beta' }
+    const references = [alpha, beta]
+    const citationText = '\\citep[see][p. 4]{example2024Beta}'
+    await writeStore(workspace, { schemaVersion: SCHEMA_VERSION, updatedAt: NOW, references })
+    const relativePath = 'refs/exports/reference-list-citekey.txt'
+
+    const result = await runStoreCommand(
+      `export --format=gbt-7714 --cite-text="${citationText}" --out=${relativePath} --all`,
+      { workspace, now: () => NOW },
+    )
+
+    expect(result.kind).toBe('success')
+    const output = await readFile(join(workspace, relativePath), 'utf8')
+    expect(output.indexOf('Beta reference')).toBeLessThan(output.indexOf('Alpha reference'))
+    expect(output.split('\n')[0]).toContain('[1]')
+  })
 })

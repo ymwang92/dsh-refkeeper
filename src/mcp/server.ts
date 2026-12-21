@@ -273,7 +273,7 @@ export function createRefkeeperMcpServer(options: RefkeeperMcpOptions = {}): Mcp
   })
 
   server.registerTool('ref_export', {
-    description: 'Render caller-supplied StoredReference records as BibTeX, RIS, CSL-JSON, Zotero CSL-JSON, GB/T 7714, APA 7, IEEE, or citation macros. Pass citationText to number the reference list by the order the identifiers first appear in the manuscript body. Stateless: does not read or write workspace refs/ files.',
+    description: 'Render caller-supplied StoredReference records as BibTeX, RIS, CSL-JSON, Zotero CSL-JSON, GB/T 7714, APA 7, IEEE, or citation macros. Pass citationText to number the reference list by the first appearance of identifiers or generated LaTeX citekeys in the manuscript body. Stateless: does not read or write workspace refs/ files.',
     inputSchema: z.object({
       format: z.enum(['bibtex', 'bbt-bibtex', 'ris', 'csl-json', 'zotero-csl', 'gbt-7714', 'apa', 'ieee', 'citation-macro', 'citation-macro-word']),
       references: z.array(storedReferenceSchema).max(500),

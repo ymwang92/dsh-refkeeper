@@ -104,8 +104,8 @@ function cleanForExport(ref: StoredReference): StoredReference {
 export interface RenderExportOptions {
   /**
    * Body text of the manuscript. When it carries identifiers (DOI, PMID,
-   * arXiv, …), the reference list and the citation macros are numbered in the
-   * order those identifiers first appear, instead of capture order.
+   * arXiv, …) or supported LaTeX citekeys, the reference list and citation
+   * macros follow first appearance instead of capture order.
    */
   readonly citationText?: string
 }
@@ -119,11 +119,12 @@ export interface RenderExportOptions {
 function orderForExport(
   refs: readonly StoredReference[],
   citationText: string | undefined,
+  citekeyStrategy: CitekeyStrategy,
 ): NumberedReference[] {
   const text = citationText?.trim() ?? ''
   return text === ''
     ? orderReferences(refs)
-    : orderReferencesByCitationText(refs, text)
+    : orderReferencesByCitationText(refs, text, citekeyStrategy)
 }
 
 export function renderExport(
@@ -142,12 +143,21 @@ export function renderExport(
   if (format === 'csl-json') return renderCslJson(clean)
   if (format === 'zotero-csl') return renderZoteroCslJson(clean, citekeyStrategy ?? 'unicode')
 
-  const ordered = orderForExport(clean, options?.citationText)
+  const strategy = citekeyStrategy ?? 'unicode'
+  const ordered = orderForExport(clean, options?.citationText, strategy)
   if (format === 'citation-macro') {
-    return renderCitationMacros(ordered, 'latex', citekeyStrategy ?? 'unicode')
+    if ((options?.citationText?.trim() ?? '') === '') return renderCitationMacros(ordered, 'latex', strategy)
+    const capture = orderReferences(clean)
+    const lines = renderCitationMacros(capture, 'latex', strategy).split('\n')
+    const lineById = new Map(capture.map(({ ref }, index) => [ref.id, lines[index] ?? '']))
+    return ordered.map(({ ref }) => lineById.get(ref.id) ?? '').join('\n')
   }
   if (format === 'citation-macro-word') {
-    return renderCitationMacros(ordered, 'word', citekeyStrategy ?? 'unicode')
+    if ((options?.citationText?.trim() ?? '') === '') return renderCitationMacros(ordered, 'word', strategy)
+    const capture = orderReferences(clean)
+    const lines = renderCitationMacros(capture, 'word', strategy).split('\n')
+    const lineById = new Map(capture.map(({ ref }, index) => [ref.id, lines[index] ?? '']))
+    return ordered.map(({ ref }) => lineById.get(ref.id) ?? '').join('\n')
   }
   return renderOrderedReferenceList(ordered, format)
 }

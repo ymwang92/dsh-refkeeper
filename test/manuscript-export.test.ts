@@ -132,6 +132,22 @@ describe('citation-order numbering', () => {
     expect(macros.split('\n')[0]).toContain('beta')
   })
 
+  it('keeps capture-order collision suffix ownership when macro lines are reordered', () => {
+    const first = reference({ id: 'first', title: 'Shared topic', authors: [{ family: 'Smith' }] })
+    const second = reference({ id: 'second', title: 'Shared topic', authors: [{ family: 'Smith' }], addedAt: '2026-12-19T11:00:00.000Z' })
+    const output = renderExport('citation-macro', [first, second], 'unicode', { citationText: '\\cite{Smith2024shareda}' })
+
+    expect(output.split('\n')).toEqual(['\\cite{Smith2024shareda}', '\\cite{Smith2024shared}'])
+  })
+
+  it('leaves all order-aware output byte-identical without citation commands', () => {
+    const formats = ['gbt-7714', 'apa', 'ieee', 'citation-macro', 'citation-macro-word'] as const
+    for (const format of formats) {
+      expect(renderExport(format, [first, second], undefined, { citationText: 'ordinary prose only' }))
+        .toBe(renderExport(format, [first, second]))
+    }
+  })
+
   it('falls back to capture order when no body text is given', () => {
     const output = renderExport('gbt-7714', [first, second])
 

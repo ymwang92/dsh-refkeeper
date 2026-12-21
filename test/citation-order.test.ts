@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { orderReferencesByCitationText, renderOrderedReferenceList } from '../src/core/reference-list.ts'
+import { makeCiteKey } from '../src/export/citekey.ts'
 import type { StoredReference } from '../src/store/types.ts'
 
 function reference(overrides: Partial<StoredReference> = {}): StoredReference {
@@ -61,5 +62,71 @@ describe('citation-text reference ordering', () => {
     const rendered = renderOrderedReferenceList(ordered, 'ieee')
     expect(rendered.match(/^\[\d+\]/gmu)).toEqual(['[1]', '[2]'])
     expect(rendered.indexOf('"Second"')).toBeLessThan(rendered.indexOf('"First"'))
+  })
+
+  it.each(['legacy', 'better-bibtex', 'unicode'] as const)(
+    'matches generated citekeys exactly under the %s strategy (case-sensitive)',
+    (strategy) => {
+      const first = reference({ id: 'first', title: 'Alpha Topic', authors: [{ family: 'Smith', given: 'Ada' }] })
+      const second = reference({ id: 'second', title: 'Beta Topic', authors: [{ family: 'Jones', given: 'Bea' }] })
+      const key = makeCiteKey(second, new Set([makeCiteKey(first, new Set(), strategy)]), strategy)
+
+      expect(orderReferencesByCitationText([first, second], `\\cite{${key}}`, strategy).map(({ ref }) => ref.id))
+        .toEqual(['second', 'first'])
+      expect(orderReferencesByCitationText([first, second], `\\cite{${key.toLowerCase()}}`, strategy).map(({ ref }) => ref.id))
+        .toEqual(key === key.toLowerCase() ? ['second', 'first'] : ['first', 'second'])
+    },
+  )
+
+  it('uses generated collision suffixes and preserves capture-order key ownership', () => {
+    const first = reference({ id: 'first', title: 'Shared topic', authors: [{ family: 'Smith' }] })
+    const second = reference({ id: 'second', title: 'Shared topic', authors: [{ family: 'Smith' }], addedAt: '2026-01-02T00:00:00.000Z' })
+    const taken = new Set<string>()
+    const firstKey = makeCiteKey(first, taken, 'unicode')
+    taken.add(firstKey)
+    const secondKey = makeCiteKey(second, taken, 'unicode')
+
+    expect(secondKey).toBe(`${firstKey}a`)
+    expect(orderReferencesByCitationText([first, second], `\\cite{${secondKey}}`, 'unicode').map(({ ref }) => ref.id))
+      .toEqual(['second', 'first'])
+  })
+
+  it('keeps keys inside a command and commands across the body in first-appearance order', () => {
+    const alpha = reference({ id: 'alpha', title: 'Alpha Topic', authors: [{ family: 'Alpha' }] })
+    const beta = reference({ id: 'beta', title: 'Beta Topic', authors: [{ family: 'Beta' }] })
+    const gamma = reference({ id: 'gamma', title: 'Gamma Topic', authors: [{ family: 'Gamma' }], addedAt: '2026-01-02T00:00:00.000Z' })
+    const keys = new Map([alpha, beta, gamma].map((ref) => [ref.id, makeCiteKey(ref, new Set(), 'unicode')]))
+
+    expect(orderReferencesByCitationText([alpha, beta, gamma], `\\cite{${keys.get('beta')}, ${keys.get('alpha')}} then \\citet[see][p. 2]{${keys.get('gamma')}}`, 'unicode')
+      .map(({ ref }) => ref.id)).toEqual(['beta', 'alpha', 'gamma'])
+  })
+
+  it('mixes citekeys and identifiers by occurrence and ignores nocite star', () => {
+    const alpha = reference({ id: 'alpha', title: 'Alpha Topic', authors: [{ family: 'Alpha' }], identifiers: { doi: '10.1234/alpha' } })
+    const beta = reference({ id: 'beta', title: 'Beta Topic', authors: [{ family: 'Beta' }] })
+    const gamma = reference({ id: 'gamma', title: 'Gamma Topic', authors: [{ family: 'Gamma' }], addedAt: '2026-01-02T00:00:00.000Z' })
+    const gammaKey = makeCiteKey(gamma, new Set(), 'unicode')
+
+    expect(orderReferencesByCitationText([alpha, beta, gamma], `\\cite{${gammaKey}}; 10.1234/alpha; \\nocite{*}; \\citep{unknown}`, 'unicode')
+      .map(({ ref }) => ref.id)).toEqual(['gamma', 'alpha', 'beta'])
+  })
+
+  it('ignores ambiguous keys shared across strategies and parses starred citation commands', () => {
+    const first = reference({ id: 'first', title: 'Alpha Topic', authors: [{ family: 'Smith' }] })
+    const second = reference({ id: 'second', title: 'Beta Topic', authors: [{ family: 'Jones' }] })
+    const firstUnicode = makeCiteKey(first, new Set(), 'unicode')
+    const secondUnicode = makeCiteKey(second, new Set(), 'unicode')
+    const collision = reference({ id: 'third', title: 'Different title', authors: [{ family: 'Different' }], bibtexKey: firstUnicode })
+
+    expect(orderReferencesByCitationText([first, second, collision], `\\cite*{${firstUnicode}} \\citeauthor{${secondUnicode}}`, 'unicode')
+      .map(({ ref }) => ref.id)).toEqual(['first', 'second', 'third'])
+    expect(orderReferencesByCitationText([collision, first], `\\cite{${firstUnicode}}`, 'unicode').map(({ ref }) => ref.id))
+      .toEqual(['first', 'third'])
+  })
+
+  it('ignores nocite star without changing the original capture order', () => {
+    const first = reference({ id: 'first', title: 'First', addedAt: '2026-01-02T00:00:00.000Z' })
+    const second = reference({ id: 'second', title: 'Second' })
+    expect(orderReferencesByCitationText([first, second], '\\nocite{*}').map(({ ref }) => ref.id)).toEqual(['second', 'first'])
   })
 })

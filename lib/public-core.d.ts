@@ -310,7 +310,7 @@ export declare function orderReferencesByCitations(refs: readonly StoredReferenc
  * records retain the standard capture-order fallback; IDs, not array indexes,
  * bridge extracted aliases to persisted references.
  */
-export declare function orderReferencesByCitationText(refs: readonly StoredReference[], citationText: string): NumberedReference[];
+export declare function orderReferencesByCitationText(refs: readonly StoredReference[], citationText: string, citekeyStrategy?: CitekeyStrategy): NumberedReference[];
 /**
  * Render one reference in GB/T 7714-2015, APA 7, or IEEE plain-text form.
  * APA 7 lists up to 20 authors, then the first 19, an ellipsis, and the last;
@@ -463,8 +463,8 @@ export declare const EXPORT_EXTENSIONS: Record<ExportFormat, string>;
 export interface RenderExportOptions {
   /**
    * Body text of the manuscript. When it carries identifiers (DOI, PMID,
-   * arXiv, …), the reference list and the citation macros are numbered in the
-   * order those identifiers first appear, instead of capture order.
+   * arXiv, …) or supported LaTeX citekeys, the reference list and citation
+   * macros follow first appearance instead of capture order.
    */
   readonly citationText?: string;
 }

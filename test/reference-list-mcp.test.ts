@@ -116,7 +116,7 @@ describe('MCP reference-list export integration', () => {
       }
 
       const alpha = reference('10.1234/alpha', 'Alpha reference')
-      const beta = reference('10.1234/beta', 'Beta reference')
+      const beta = { ...reference('10.1234/beta', 'Beta reference'), bibtexKey: 'example2024Beta' }
       const citationText = '10.1234/beta first, then 10.1234/alpha'
       const ordered = await request(5, 'tools/call', {
         name: 'ref_export',
@@ -139,6 +139,24 @@ describe('MCP reference-list export integration', () => {
       })
       expect(orderedPayload.output.indexOf('Beta reference'))
         .toBeLessThan(orderedPayload.output.indexOf('Alpha reference'))
+
+      const citekeyText = '\\cite{example2024Beta}'
+      const citekeyOrdered = await request(6, 'tools/call', {
+        name: 'ref_export',
+        arguments: { format: 'apa', references: [alpha, beta], citationText: citekeyText },
+      })
+      expect(citekeyOrdered.error).toBeUndefined()
+      const citekeyResult = citekeyOrdered.result as {
+        readonly isError?: boolean
+        readonly content?: readonly { readonly text?: string }[]
+      }
+      expect(citekeyResult.isError).not.toBe(true)
+      const citekeyTextOutput = citekeyResult.content?.[0]?.text
+      expect(citekeyTextOutput).toBeTypeOf('string')
+      if (typeof citekeyTextOutput !== 'string') throw new Error('MCP citekey export returned no text')
+      const citekeyPayload = JSON.parse(citekeyTextOutput) as { readonly output: string }
+      expect(citekeyPayload.output.indexOf('Beta reference'))
+        .toBeLessThan(citekeyPayload.output.indexOf('Alpha reference'))
 
       expect(existsSync(join(libraryDir, 'refs', 'refs.json'))).toBe(false)
     } finally {
