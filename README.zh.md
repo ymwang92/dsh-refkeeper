@@ -24,7 +24,7 @@
   —— 完整作者列表、期刊或出版社、卷、期与页码，以及 DOI。条目里留下的是注册表
   返回的内容，而不是对话里恰好写了的部分。
 - **生成注解**。捕获后，由当前会话使用的模型为每条写四个字段：摘要、与本书稿的关系、一段原文引证、注意事项。引证如果没在对话里逐字出现，会被丢弃。
-- **导出**。BibTeX、RIS、单独的 CSL-JSON，或两者（即 BibTeX + RIS）；GB/T 7714、APA 7、IEEE 参考文献表；以及 LaTeX/Word 引用宏。可通过 `--cite-text`（MCP 使用 `citationText`）提供书稿正文，按可识别的标识符、LaTeX citekey 或作者-年份引用首次出现顺序排列参考文献表和引用宏。不提供正文或没有可识别引用时，宿主命令保留捕获顺序，MCP 保留传入文献的顺序。该选项只在命令行与 MCP 提供，面板里没有；支持语法与边界见“按书稿正文排序”。导出范围可以是最近一次捕获、你勾选的条目，或整个文献库。PMID 与 PMCID 会一起写进去。
+- **导出**。BibTeX、RIS、单独的 CSL-JSON，或两者（即 BibTeX + RIS）；GB/T 7714、APA 7、IEEE 参考文献表；以及 LaTeX/Word 引用宏。可通过 `--cite-text`（MCP 使用 `citationText`）提供书稿正文，按可识别的标识符、LaTeX citekey 或作者-年份引用首次出现顺序排列参考文献表和引用宏。不提供正文或没有可识别引用时，宿主命令和 MCP 都使用标准回退顺序：`addedAt` 升序、规范化标题、原始输入位置（作为最终平局规则）。该选项只在命令行与 MCP 提供，面板里没有；支持语法与边界见“按书稿正文排序”。导出范围可以是最近一次捕获、你勾选的条目，或整个文献库。PMID 与 PMCID 会一起写进去。
 - **审计文献库**。只读报告会汇总主库和隔离区，并检查指定文本中的数字引用是否缺失、未引用或格式错误。
 - **说清存到哪里**。捕获完成后，面板会告诉你这次存了多少条、存在工作区的 `refs/refs.json`；下面那个「导出到」是 `.bib`、`.ris`、`.json`、`.txt` 和 `.tex` 的输出目录，不是文献库。
 
@@ -32,7 +32,7 @@
 
 0.2.2 还提供独立 MCP server，包含八个工具：`ref_extract`、`ref_verify`、`ref_export`、`ref_library_list`、`ref_library_get`、`ref_library_save`、`ref_audit` 和 `ref_consistency`。审计工具均为只读；`ref_audit` 汇总本地文献库，`ref_consistency` 检查调用方提供的文本。它不依赖 DSH，并与 DSH 插件共用提取、核验、导出、审计逻辑和 `refs/` 文献库格式；把两边指向同一文献库目录即可共享条目。
 
-MCP `ref_export` 支持 `bibtex`、`bbt-bibtex`、`ris`、`csl-json`、`zotero-csl`、`gbt-7714`、`apa`、`ieee`、`citation-macro` 和 `citation-macro-word`。对 GB/T/APA/IEEE 参考文献表或引用宏传入 `citationText`，即可按可识别的标识符、LaTeX citekey 或作者-年份引用首次出现顺序排列；省略或没有可识别引用时保留传入文献的顺序。结构化格式会忽略 `citationText`。仅命令行支持 `both`，表示 BibTeX + RIS。
+MCP `ref_export` 支持 `bibtex`、`bbt-bibtex`、`ris`、`csl-json`、`zotero-csl`、`gbt-7714`、`apa`、`ieee`、`citation-macro` 和 `citation-macro-word`。对 GB/T/APA/IEEE 参考文献表或引用宏传入 `citationText`，即可按可识别的标识符、LaTeX citekey 或作者-年份引用首次出现顺序排列；省略正文或没有可识别引用时，使用标准回退顺序（`addedAt` 升序、规范化标题、原始输入位置）。结构化格式会忽略 `citationText`。仅命令行支持 `both`，表示 BibTeX + RIS。
 
 两种传输方式：供本地客户端使用的 **stdio**（`refkeeper-mcp`），以及 **Streamable HTTP**（`refkeeper-mcp-http`）。stdio 是本地客户端的默认选择。启动 HTTP 服务：
 
@@ -250,9 +250,9 @@ CSL-JSON 导出包含标准 CSL 书目字段，但不包含 Refkeeper 的核验�
 
 #### 按书稿正文排序
 
-参考文献表和引用宏默认保留捕获/传入顺序。通过 CLI 的 `--cite-text=<正文>` 或 MCP 的 `citationText` 提供正文后，会把标识符（如 DOI、PMID、arXiv、ISBN、URL）、LaTeX citekey 和作者-年份引用的首次出现合并排序；未命中文献仍按原顺序追加。
+正文省略或没有可识别引用命中时，参考文献表和引用宏使用标准回退顺序：`addedAt` 升序、规范化标题、原始输入位置。通过 CLI 的 `--cite-text=<正文>` 或 MCP 的 `citationText` 提供正文并识别到引用后，会把标识符（如 DOI、PMID、arXiv、ISBN、URL）、LaTeX citekey 和作者-年份引用按首次出现顺序合并排序；未命中文献按同一回退顺序追加。
 
-LaTeX 匹配支持 `\cite`、`\citep`、`\citet`、`\citealp`、`\citeauthor`、`\citeyear`、`\nocite`，包括带 `*` 的变体，以及 1–2 个可选 `[...]` 参数；花括号内逗号分隔的 key 按书写顺序处理，`\nocite{*}` 忽略。citekey 区分大小写，按 `legacy`、`better-bibtex`、`unicode` 三种策略生成的 key 并集做精确匹配；冲突后缀遵循导出时生成顺序，映射到多个文献的歧义 key 会忽略。引用宏格式默认使用 Unicode citekey，但显式 `--citekey` 或已保存的 `citekeyStrategy` 优先。
+LaTeX 匹配支持 `\cite`、`\citep`、`\citet`、`\citealp`、`\citeauthor`、`\citeyear`、`\nocite`，包括带 `*` 的变体，以及 1–2 个可选 `[...]` 参数；花括号内逗号分隔的 key 按书写顺序处理，`\nocite{*}` 忽略。citekey 区分大小写，按 `legacy`、`better-bibtex`、`unicode` 三种策略生成的 key 并集做精确匹配；冲突后缀遵循导出时生成顺序，映射到多个文献的歧义 key 会忽略。策略优先级为：显式 `--citekey`（CLI）或 `citekeyStrategy`（MCP）> 已保存/配置策略 > 格式默认值。没有显式或已保存/配置策略时，`citation-macro`、`citation-macro-word` 和 `zotero-csl` 的格式默认值为 Unicode，其他格式默认 legacy。
 
 作者-年份匹配支持 `(Smith, 2020)`、`(Smith & Jones, 2020)`、`(Smith et al., 2020)` 等括号形式、`Smith et al. (2020)` 等叙述形式、同一括号内以分号分隔的多条引用，以及 `2020a`/`2020b` 后缀。同一首作者和年份对应多篇文献时会跳过、不猜。裸编号 `[1]`、`[2-5]`，带前缀的括号（如 `(e.g., Smith et al., 2020)`）和带页码定位的括号（如 `(Smith et al., 2020, p. 12)`）不支持。BibTeX、Better BibTeX、RIS、CSL-JSON、Zotero CSL-JSON 五种结构化导出忽略正文；`--format=both` 仍表示 BibTeX + RIS，不能与其他 `--format` 值混用。
 
@@ -404,7 +404,7 @@ GB/T 7714 格式的参考文献行与 APA、IEEE、BibTeX、Vancouver 一起解�
 不带 `--save` 时，`/refs capture` 只预览候选。导出默认只导最近一次捕获，加 `--all`
 导出整个库。较长的 id 用 base64url 传输，因为真实 id 里含空格、`<>`、`;` 和括号。
 
-`--cite-text` 适用于 GB/T 7714、APA 7、IEEE 参考文献表及 LaTeX/Word 引用宏；会按书稿正文中可识别的标识符、LaTeX citekey 或作者-年份引用首次出现顺序排列列表和宏。没有可识别匹配时，宿主命令保留捕获顺序。支持语法与边界见上文“按书稿正文排序”。`--format=both` 是 BibTeX + RIS 的简写，不能与其他 `--format` 值混用。
+`--cite-text` 适用于 GB/T 7714、APA 7、IEEE 参考文献表及 LaTeX/Word 引用宏；会按书稿正文中可识别的标识符、LaTeX citekey 或作者-年份引用首次出现顺序排列列表和宏。没有可识别匹配时，使用标准回退顺序：`addedAt` 升序、规范化标题、原始输入位置。支持语法与边界见上文“按书稿正文排序”。`--format=both` 是 BibTeX + RIS 的简写，不能与其他 `--format` 值混用。
 
 同一篇文献不会在两处各存一份：先因故障进隔离区、后来捕获成功的条目会按身份
 （DOI、arXiv id、ISBN 或标题加年份）合并成一条；`remove` 与 `edit` 会同时作用于

@@ -7,7 +7,7 @@
 - Added citation-text ordering for reference lists and citation macros from identifiers, LaTeX citekeys, and author-year citations; all three sources are merged by first appearance.
 - Citekeys match case-sensitively against the union of legacy, Better BibTeX, and Unicode-generated keys regardless of the output strategy. Collision suffixes follow export generation order, and ambiguous keys are skipped.
 - Added parenthetical and narrative author-year matching, including semicolon-separated citations; ambiguous same-first-author/year references are skipped rather than guessed.
-- Aligned the format default for `citation-macro`, `citation-macro-word`, and `zotero-csl` to Unicode citekeys; explicit options and saved settings take precedence.
+- Added Unicode format defaults for `citation-macro` and `citation-macro-word`; `zotero-csl` already had a Unicode format default and is unchanged. Strategy priority is explicit option > saved/configured setting > format default.
 - Updated the English and Chinese README citation-order documentation.
 
 ### Tests
@@ -21,7 +21,7 @@
 - 正文引用排序支持标识符、LaTeX citekey 和作者-年份引用，并按三类引用首次出现顺序统一排列参考文献表与引用宏。
 - citekey 区分大小写，按 legacy、Better BibTeX、Unicode 三种策略生成的 key 并集匹配，不受导出策略影响；冲突后缀遵循导出生成顺序，歧义 key 会跳过。
 - 增加括号式与叙述式作者-年份匹配，并支持同一括号内以分号分隔的多条引用；同一首作者/年份对应多篇文献时跳过、不猜。
-- `citation-macro`、`citation-macro-word` 和 `zotero-csl` 的格式默认 citekey 策略统一为 Unicode；显式选项和已保存设置优先。
+- 为 `citation-macro` 和 `citation-macro-word` 新增 Unicode 格式默认值；`zotero-csl` 的 Unicode 格式默认值此前已存在，本次未改动。策略优先级为：显式选项 > 已保存/配置设置 > 格式默认值。
 - 更新中英文 README 的正文引用排序说明。
 
 ### 测试
