@@ -20,4 +20,18 @@ describe('capture panel strings', () => {
     expect(ZH.storedNotice).toBe('{n} 条已存入工作区的 refs/refs.json')
     expect(EN.storedNotice).toBe('{n} saved to refs/refs.json in this workspace')
   })
+
+  it('explains citation-order inputs and limits in both languages', () => {
+    expect(EN.citationOrderHint).toContain('identifiers')
+    expect(EN.citationOrderHint).toContain('LaTeX citekeys')
+    expect(EN.citationOrderHint).toContain('author-year citations')
+    expect(EN.citationOrderHint).toContain('[1]')
+    expect(EN.citationOrderHint).toContain('structured exports ignore')
+
+    expect(ZH.citationOrderHint).toContain('标识符')
+    expect(ZH.citationOrderHint).toContain('LaTeX citekey')
+    expect(ZH.citationOrderHint).toContain('作者-年份引用')
+    expect(ZH.citationOrderHint).toContain('[1]')
+    expect(ZH.citationOrderHint).toContain('结构化导出会忽略')
+  })
 })

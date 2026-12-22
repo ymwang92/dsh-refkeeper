@@ -35,11 +35,7 @@ export interface Strings {
   readonly formatIeee: string
   readonly formatCitationMacro: string
   readonly formatCitationMacroWord: string
-  /**
-   * The panel has no manuscript-body box, so these three are unused for now.
-   * They stay because `--cite-text` still works on the command line and
-   * through the MCP tool, and a future source of body text would want them.
-   */
+  /** Labels, hint, and placeholder for citation-order manuscript text. */
   readonly citationOrderLabel: string
   readonly citationOrderHint: string
   readonly citationOrderPlaceholder: string
@@ -167,7 +163,7 @@ export const EN: Strings = {
   formatCitationMacro: 'Citation macro (LaTeX)',
   formatCitationMacroWord: 'Citation macro (Word)',
   citationOrderLabel: 'Number by citation order',
-  citationOrderHint: 'Paste the manuscript body. Identifiers in it (DOI, PMID, arXiv:, ISBN, …) decide the order of the reference list and the macros; plain citation markers such as [1] or (Smith, 2020) reorder nothing.',
+  citationOrderHint: 'For reference-list and citation-macro formats, matched identifiers (DOI, PMID, arXiv, ISBN, URL), LaTeX citekeys, and author-year citations follow first appearance. Bare markers like [1] are not recognized; structured exports ignore this text.',
   citationOrderPlaceholder: 'Paste the manuscript body here…',
   captureTruncated: 'Scan budget reached: the newest complete messages total {chars} characters; older content was omitted.',
   batchHeading: 'Last capture',
@@ -290,7 +286,7 @@ export const ZH: Strings = {
   formatCitationMacro: '引用宏 (LaTeX)',
   formatCitationMacroWord: '引用宏 (Word)',
   citationOrderLabel: '按引用顺序编号',
-  citationOrderHint: '粘贴正文。正文里的标识符（DOI、PMID、arXiv:、ISBN 等）决定参考文献表与引用宏的编号顺序；只有 [1]、(Smith, 2020) 这类引用标记不会重排。',
+  citationOrderHint: '参考文献表和引用宏按首次出现顺序排列匹配到的标识符（DOI、PMID、arXiv、ISBN、URL）、LaTeX citekey 和作者-年份引用。裸编号如 [1] 不会匹配；结构化导出会忽略此正文。',
   citationOrderPlaceholder: '在这里粘贴正文…',
   captureTruncated: '已达到扫描上限：保留的最新完整消息合计 {chars} 个字符；更早内容未纳入。',
   batchHeading: '最近一次捕获',

@@ -1015,10 +1015,6 @@ function captureLine(current: PanelState, save = true): string {
 
 function exportLine(current: PanelState, extra = ''): string {
   const parts = [exportFormatFlag(current), extra].filter((part) => part !== '')
-  // The panel has no manuscript-body box: a paper's prose rarely carries
-  // identifiers, so the field stayed empty and only the CLI and the MCP tool
-  // can order a list by citation. The branch stays so that a future source of
-  // body text needs no change here.
   const body = current.citationText.trim()
   if (body !== '') parts.push(encodeFlag('cite-text', body))
   return `/refs export ${parts.join(' ')}`
@@ -1610,6 +1606,33 @@ style: { ...BASE_BUTTON, height: '24px', padding: '0 6px' },
             formatOption('ieee', text.formatIeee),
             formatOption('citationMacro', text.formatCitationMacro),
             formatOption('citationMacroWord', text.formatCitationMacroWord),
+          ),
+          React.createElement(
+            'label',
+            { style: { display: 'block', marginTop: '4px', flexShrink: 0 } },
+            React.createElement(
+              'span',
+              { style: { display: 'block', marginBottom: '3px', fontSize: '11px', opacity: 0.82 } },
+              text.citationOrderLabel,
+            ),
+            React.createElement('textarea', {
+              'aria-label': text.citationOrderLabel,
+              'aria-describedby': 'dsh-refkeeper-citation-order-hint',
+              value: current.citationText,
+              placeholder: text.citationOrderPlaceholder,
+              rows: 2,
+              spellCheck: false,
+              onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setState({ citationText: event.target.value }),
+              style: { ...FIELD_STYLE, resize: 'none', minHeight: '44px' },
+            }),
+            React.createElement(
+              'div',
+              {
+                id: 'dsh-refkeeper-citation-order-hint',
+                style: { marginTop: '3px', fontSize: '10px', lineHeight: 1.35, opacity: 0.72 },
+              },
+              text.citationOrderHint,
+            ),
           ),
           React.createElement(
             'div',
