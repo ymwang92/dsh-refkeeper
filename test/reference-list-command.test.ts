@@ -152,4 +152,36 @@ describe('reference-list export command integration', () => {
       }
     },
   )
+
+  it.each(['apa', 'gbt-7714'] as const)(
+    'orders keyless structured author-year citations through runStoreCommand for %s',
+    async (format) => {
+      const alpha = {
+        ...reference('10.1234/alpha', 'Alpha reference'),
+        authors: [{ family: 'Alpha', given: 'Ada' }],
+        year: 2020,
+        bibtexKey: undefined,
+      }
+      const beta = {
+        ...reference('10.1234/beta', 'Beta reference'),
+        authors: [{ family: 'Beta', given: 'Bea' }, { family: 'Ng', given: 'C.' }, { family: 'Li', given: 'D.' }],
+        year: 2024,
+        bibtexKey: undefined,
+      }
+      const references = [alpha, beta]
+      const citationText = 'Background (Beta et al., 2024), then (Alpha, 2020).'
+      await writeStore(workspace, { schemaVersion: SCHEMA_VERSION, updatedAt: NOW, references })
+      const relativePath = `refs/exports/reference-list-author-year-${format}.txt`
+
+      const result = await runStoreCommand(
+        `export --format=${format} --cite-text="${citationText}" --out=${relativePath} --all`,
+        { workspace, now: () => NOW },
+      )
+
+      expect(result.kind).toBe('success')
+      const output = await readFile(join(workspace, relativePath), 'utf8')
+      expect(output).toBe(renderExport(format, references, undefined, { citationText }))
+      expect(output.indexOf('Beta reference')).toBeLessThan(output.indexOf('Alpha reference'))
+    },
+  )
 })

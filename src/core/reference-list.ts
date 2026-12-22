@@ -3,6 +3,7 @@ import { extractIdentifiers, normalizeArxiv, normalizeDoi, normalizeIsbn } from 
 import type { IdentifierKind } from './identifiers.ts'
 import type { RefAuthor, RefType, StoredReference } from '../store/types.ts'
 import { makeCiteKey, type CitekeyStrategy } from '../export/citekey.ts'
+import { authorYearCitationOccurrences } from './author-year-citations.ts'
 
 export interface NumberedReference {
   readonly number: number
@@ -186,6 +187,10 @@ export function orderReferencesByCitationText(
       const ids = idsByKey.get(key)
       if (ids?.size === 1) occurrences.push({ id: [...ids][0]!, offset, order: parseOrder++ })
     }
+  }
+
+  for (const occurrence of authorYearCitationOccurrences(refs, citationText)) {
+    occurrences.push({ ...occurrence, order: parseOrder++ })
   }
 
   const citedIds = occurrences

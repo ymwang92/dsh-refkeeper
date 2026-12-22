@@ -131,4 +131,58 @@ describe('citation-text reference ordering', () => {
     const second = reference({ id: 'second', title: 'Second' })
     expect(orderReferencesByCitationText([first, second], '\\nocite{*}').map(({ ref }) => ref.id)).toEqual(['second', 'first'])
   })
+
+  it('matches one-author, two-author ampersand/and, and et-al author-year forms', () => {
+    const single = reference({ id: 'single', authors: [{ family: 'Smith' }], year: 2020 })
+    const ampersand = reference({ id: 'ampersand', authors: [{ family: 'Jones' }, { family: 'Lee' }], year: 2021 })
+    const and = reference({ id: 'and', authors: [{ family: 'Brown' }, { family: 'Davis' }], year: 2022 })
+    const multiple = reference({ id: 'multiple', authors: [{ family: 'Taylor' }, { family: 'Ng' }, { family: 'Patel' }], year: 2023 })
+    const input = [single, ampersand, and, multiple]
+
+    expect(orderReferencesByCitationText(input, '(Taylor et al., 2023); (Brown and Davis, 2022); (Jones & Lee, 2021); (Smith, 2020)')
+      .map(({ ref }) => ref.id)).toEqual(['multiple', 'and', 'ampersand', 'single'])
+    expect(orderReferencesByCitationText(input, '(Taylor et al, 2023)')
+      .map(({ ref }) => ref.id)).toEqual(['multiple', 'single', 'ampersand', 'and'])
+  })
+
+  it('matches narrative citations at the author start and normalizes case, whitespace, NFKC, and year suffixes', () => {
+    const smith = reference({ id: 'smith', authors: [{ family: 'Smith' }], year: 2020 })
+    const jones = reference({ id: 'jones', authors: [{ family: 'Jones' }, { family: 'Lee' }], year: 2021 })
+    const taylor = reference({ id: 'taylor', authors: [{ family: 'Taylor' }, { family: 'Ng' }, { family: 'Patel' }], year: 2023 })
+
+    expect(orderReferencesByCitationText([smith, jones, taylor], 'ＴＡＹＬＯＲ   et   al (2023) later Smith (2020a) then JONES   and   LEE (2021)')
+      .map(({ ref }) => ref.id)).toEqual(['taylor', 'smith', 'jones'])
+  })
+
+  it('ignores ambiguous first-author/year pairs and supports institution literal authors', () => {
+    const smithOne = reference({ id: 'smith-one', authors: [{ family: 'Smith' }], year: 2020 })
+    const smithTwo = reference({ id: 'smith-two', authors: [{ family: 'Smith' }, { family: 'Jones' }], year: 2020 })
+    const institution = reference({ id: 'institution', authors: [{ literal: 'World Health Organization' }], year: 2021 })
+    const other = reference({ id: 'other', authors: [{ family: 'Other' }], year: 2019 })
+    const noAuthors = reference({ id: 'no-authors', year: 2018 })
+    const noYear = reference({ id: 'no-year', authors: [{ family: 'NoYear' }] })
+
+    expect(orderReferencesByCitationText(
+      [smithTwo, noAuthors, other, institution, noYear, smithOne],
+      '(Smith, 2020); (Unattributed, 2018); (World Health Organization, 2021); (NoYear, 2020)',
+    ).map(({ ref }) => ref.id)).toEqual(['institution', 'smith-two', 'no-authors', 'other', 'no-year', 'smith-one'])
+  })
+
+  it('mixes author-year, identifiers, and citekeys in first-occurrence order', () => {
+    const alpha = reference({ id: 'alpha', title: 'Alpha Topic', authors: [{ family: 'Alpha' }], identifiers: { doi: '10.1234/alpha' } })
+    const beta = reference({ id: 'beta', title: 'Beta Topic', authors: [{ family: 'Beta' }, { family: 'Ng' }, { family: 'Li' }], year: 2024 })
+    const gamma = reference({ id: 'gamma', title: 'Gamma Topic', authors: [{ family: 'Gamma' }], year: 2022 })
+    const gammaKey = makeCiteKey(gamma, new Set(), 'unicode')
+
+    expect(orderReferencesByCitationText([alpha, beta, gamma], `(Beta et al., 2024); 10.1234/alpha; \\cite{${gammaKey}}`)
+      .map(({ ref }) => ref.id)).toEqual(['beta', 'alpha', 'gamma'])
+  })
+
+  it('leaves rendered output byte-identical when author-year text has no match', () => {
+    const first = reference({ id: 'first', title: 'First' })
+    const second = reference({ id: 'second', title: 'Second', addedAt: '2026-01-02T00:00:00.000Z' })
+    const before = renderOrderedReferenceList(orderReferencesByCitationText([first, second], ''), 'apa')
+    const after = renderOrderedReferenceList(orderReferencesByCitationText([first, second], 'ordinary prose without citations'), 'apa')
+    expect(after).toBe(before)
+  })
 })

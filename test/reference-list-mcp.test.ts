@@ -185,6 +185,42 @@ describe('MCP reference-list export integration', () => {
           .toBeLessThan(generatedPayload.output.indexOf('Alpha reference'))
       }
 
+      const authorYearAlpha = {
+        ...reference('10.1234/author-year-alpha', 'Alpha reference'),
+        authors: [{ family: 'Alpha', given: 'Ada' }],
+        year: 2020,
+        bibtexKey: undefined,
+      }
+      const authorYearBeta = {
+        ...reference('10.1234/author-year-beta', 'Beta reference'),
+        authors: [{ family: 'Beta', given: 'Bea' }, { family: 'Ng', given: 'C.' }, { family: 'Li', given: 'D.' }],
+        year: 2024,
+        bibtexKey: undefined,
+      }
+      const authorYearReferences = [authorYearAlpha, authorYearBeta]
+      const authorYearCitationText = 'See (Beta et al., 2024), then (Alpha, 2020).'
+      const authorYearCall = await request(9, 'tools/call', {
+        name: 'ref_export',
+        arguments: { format: 'apa', references: authorYearReferences, citationText: authorYearCitationText },
+      })
+      expect(authorYearCall.error).toBeUndefined()
+      const authorYearResult = authorYearCall.result as {
+        readonly isError?: boolean
+        readonly content?: readonly { readonly text?: string }[]
+      }
+      expect(authorYearResult.isError).not.toBe(true)
+      const authorYearText = authorYearResult.content?.[0]?.text
+      expect(authorYearText).toBeTypeOf('string')
+      if (typeof authorYearText !== 'string') throw new Error('MCP author-year export returned no text')
+      const authorYearPayload = JSON.parse(authorYearText) as { readonly output: string }
+      expect(authorYearPayload).toEqual({
+        format: 'apa',
+        count: 2,
+        output: renderExport('apa', authorYearReferences, undefined, { citationText: authorYearCitationText }),
+      })
+      expect(authorYearPayload.output.indexOf('Beta reference'))
+        .toBeLessThan(authorYearPayload.output.indexOf('Alpha reference'))
+
       expect(existsSync(join(libraryDir, 'refs', 'refs.json'))).toBe(false)
     } finally {
       child.kill('SIGTERM')
