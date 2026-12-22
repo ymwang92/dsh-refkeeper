@@ -1,0 +1,135 @@
+[
+  {
+    "id": "doi:10.1093/mind/LIX.236.433",
+    "citation-key": "Turing1950Computing",
+    "type": "article-journal",
+    "title": "Computing Machinery and Intelligence",
+    "author": [
+      {
+        "family": "Turing",
+        "given": "Alan"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          1950
+        ]
+      ]
+    },
+    "container-title": "Mind",
+    "volume": "LIX",
+    "issue": "236",
+    "page": "433-460",
+    "DOI": "10.1093/mind/LIX.236.433"
+  },
+  {
+    "id": "arxiv:1706.03762",
+    "citation-key": "Vaswani2017Attention",
+    "type": "paper-conference",
+    "title": "Attention Is All You Need",
+    "author": [
+      {
+        "family": "Vaswani",
+        "given": "Ashish"
+      },
+      {
+        "family": "Shazeer",
+        "given": "Noam"
+      },
+      {
+        "family": "Parmar",
+        "given": "Niki"
+      },
+      {
+        "family": "Uszkoreit",
+        "given": "Jakob"
+      },
+      {
+        "family": "Jones",
+        "given": "Llion"
+      },
+      {
+        "family": "Gomez",
+        "given": "Aidan N."
+      },
+      {
+        "family": "Kaiser",
+        "given": "Lukasz"
+      },
+      {
+        "family": "Polosukhin",
+        "given": "Illia"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2017
+        ]
+      ]
+    },
+    "container-title": "Advances in Neural Information Processing Systems",
+    "volume": "30",
+    "page": "5998-6008",
+    "DOI": "10.48550/arXiv.1706.03762"
+  },
+  {
+    "id": "doi:10.1145/3442188.3445922",
+    "citation-key": "Bender2021Dangers",
+    "type": "paper-conference",
+    "title": "On the Dangers of Stochastic Parrots: Can Language Models Be Too Big?",
+    "author": [
+      {
+        "family": "Bender",
+        "given": "Emily M."
+      },
+      {
+        "family": "Gebru",
+        "given": "Timnit"
+      },
+      {
+        "family": "McMillan-Major",
+        "given": "Angelina"
+      },
+      {
+        "family": "Shmitchell",
+        "given": "Shmargaret"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2021
+        ]
+      ]
+    },
+    "container-title": "Proceedings of the 2021 ACM Conference on Fairness, Accountability, and Transparency",
+    "page": "610-623",
+    "DOI": "10.1145/3442188.3445922"
+  },
+  {
+    "id": "isbn:9780134610993",
+    "citation-key": "Russell2021Artificial",
+    "type": "book",
+    "title": "Artificial Intelligence: A Modern Approach",
+    "author": [
+      {
+        "family": "Russell",
+        "given": "Stuart"
+      },
+      {
+        "family": "Norvig",
+        "given": "Peter"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2021
+        ]
+      ]
+    },
+    "publisher": "Pearson"
+  }
+]

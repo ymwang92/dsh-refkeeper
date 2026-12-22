@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { EN, ZH } from '../src/ui/strings'
+import { captureScopeLabel } from '../src/ui/scope-label'
 
 describe('capture panel strings', () => {
   it('uses clear capture and export labels in both languages', () => {
@@ -33,5 +34,19 @@ describe('capture panel strings', () => {
     expect(ZH.citationOrderHint).toContain('作者-年份引用')
     expect(ZH.citationOrderHint).toContain('[1]')
     expect(ZH.citationOrderHint).toContain('结构化导出会忽略')
+  })
+
+  it('translates persisted capture scopes only at the panel label boundary', () => {
+    expect(captureScopeLabel('current turn', EN)).toBe('This turn')
+    expect(captureScopeLabel('last 3 turn(s)', EN)).toBe('Last 3 turns')
+    expect(captureScopeLabel('last 1 turn(s)', EN)).toBe('Last 1 turn')
+    expect(captureScopeLabel('whole conversation', EN)).toBe('Whole conversation')
+
+    expect(captureScopeLabel('current turn', ZH)).toBe('本轮')
+    expect(captureScopeLabel('last 3 turn(s)', ZH)).toBe('前 3 轮')
+    expect(captureScopeLabel('whole conversation', ZH)).toBe('全部对话')
+    expect(captureScopeLabel('last capture', ZH)).toBe('last capture')
+    expect(captureScopeLabel('Last 3 turns', ZH)).toBe('Last 3 turns')
+    expect(captureScopeLabel('last 501 turn(s)', EN)).toBe('last 501 turn(s)')
   })
 })

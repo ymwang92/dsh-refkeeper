@@ -270,6 +270,8 @@ The same steps as commands:
 /refs export --format=citation-macro-word --cite-text="The manuscript cites 10.1234/example here."
 ```
 
+For generated bilingual examples, regeneration instructions, and a live stdio MCP transcript, see [the examples guide](docs/examples/README.md) and [the MCP demo](docs/demo.md). The public development direction is tracked in the [roadmap](ROADMAP.md).
+
 Files are written to `refs/` inside the session's workspace. BibTeX uses `.bib`, RIS uses `.ris`, CSL-JSON and Zotero CSL-JSON use `.json`, reference lists use `.txt`, the LaTeX citation macro uses `.tex`, and the Word citation macro uses `.txt`. To export into a specific folder, paste its path in the panel once; it is remembered in `refs/settings.json`. Folders outside the session workspace are refused, because the host only allows writes inside it.
 
 ## What the output looks like

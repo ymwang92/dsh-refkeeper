@@ -1,0 +1,81 @@
+[
+  {
+    "id": "doi:10.1093/mind/LIX.236.433",
+    "type": "journalArticle",
+    "title": "Computing Machinery and Intelligence",
+    "containerTitle": "Mind",
+    "authors": [{ "family": "Turing", "given": "Alan" }],
+    "year": 1950,
+    "volume": "LIX",
+    "issue": "236",
+    "pages": "433-460",
+    "identifiers": { "doi": "10.1093/mind/LIX.236.433" },
+    "provenance": { "capturedAt": "2026-12-01T00:00:00.000Z" },
+    "verification": { "status": "manual", "note": "Deterministic formatting fixture; not a verification claim." },
+    "bibtexKey": "Turing1950Computing",
+    "addedAt": "2026-12-01T00:00:00.000Z",
+    "updatedAt": "2026-12-01T00:00:00.000Z"
+  },
+  {
+    "id": "arxiv:1706.03762",
+    "type": "conferencePaper",
+    "title": "Attention Is All You Need",
+    "containerTitle": "Advances in Neural Information Processing Systems",
+    "authors": [
+      { "family": "Vaswani", "given": "Ashish" },
+      { "family": "Shazeer", "given": "Noam" },
+      { "family": "Parmar", "given": "Niki" },
+      { "family": "Uszkoreit", "given": "Jakob" },
+      { "family": "Jones", "given": "Llion" },
+      { "family": "Gomez", "given": "Aidan N." },
+      { "family": "Kaiser", "given": "Lukasz" },
+      { "family": "Polosukhin", "given": "Illia" }
+    ],
+    "year": 2017,
+    "volume": "30",
+    "pages": "5998-6008",
+    "identifiers": { "doi": "10.48550/arXiv.1706.03762", "arxiv": "1706.03762" },
+    "provenance": { "capturedAt": "2026-12-01T00:00:00.000Z" },
+    "verification": { "status": "manual", "note": "Deterministic formatting fixture; not a verification claim." },
+    "bibtexKey": "Vaswani2017Attention",
+    "addedAt": "2026-12-01T00:00:00.000Z",
+    "updatedAt": "2026-12-01T00:00:00.000Z"
+  },
+  {
+    "id": "doi:10.1145/3442188.3445922",
+    "type": "conferencePaper",
+    "title": "On the Dangers of Stochastic Parrots: Can Language Models Be Too Big?",
+    "containerTitle": "Proceedings of the 2021 ACM Conference on Fairness, Accountability, and Transparency",
+    "authors": [
+      { "family": "Bender", "given": "Emily M." },
+      { "family": "Gebru", "given": "Timnit" },
+      { "family": "McMillan-Major", "given": "Angelina" },
+      { "family": "Shmitchell", "given": "Shmargaret" }
+    ],
+    "year": 2021,
+    "pages": "610-623",
+    "identifiers": { "doi": "10.1145/3442188.3445922" },
+    "provenance": { "capturedAt": "2026-12-01T00:00:00.000Z" },
+    "verification": { "status": "manual", "note": "Deterministic formatting fixture; not a verification claim." },
+    "bibtexKey": "Bender2021Dangers",
+    "addedAt": "2026-12-01T00:00:00.000Z",
+    "updatedAt": "2026-12-01T00:00:00.000Z"
+  },
+  {
+    "id": "isbn:9780134610993",
+    "type": "book",
+    "title": "Artificial Intelligence: A Modern Approach",
+    "authors": [
+      { "family": "Russell", "given": "Stuart" },
+      { "family": "Norvig", "given": "Peter" }
+    ],
+    "year": 2021,
+    "publisher": "Pearson",
+    "identifiers": { "isbn": "9780134610993" },
+    "provenance": { "capturedAt": "2026-12-01T00:00:00.000Z" },
+    "verification": { "status": "manual", "note": "Deterministic formatting fixture; not a verification claim." },
+    "bibtexKey": "Russell2021Artificial",
+    "addedAt": "2026-12-01T00:00:00.000Z",
+    "updatedAt": "2026-12-01T00:00:00.000Z"
+  }
+]

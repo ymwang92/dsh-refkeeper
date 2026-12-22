@@ -6,7 +6,7 @@ url: https://github.com/ymwang92/dsh-refkeeper
 name: ymwang92/dsh-refkeeper
 category: tools
 description:
-  en: Collects the references a conversation cited, verifies each against the registry its identifier names, exports BibTeX or RIS.
-  zh: 收集对话里引用过的文献，按标识符分派到对应注册表核验，通过核对的导出为 BibTeX 或 RIS。
+  en: Capture and verify references, then export structured records or manuscript-ready reference lists. Order lists and citation macros by identifiers, LaTeX citekeys, or author-year citations in supplied text.
+  zh: 捕获并核验文献，可导出结构化记录或书稿可用的参考文献表。可按正文中的标识符、LaTeX citekey 或作者-年份引用排序列表与引用宏。
 # optional storefront tile; without it the market falls back to your avatar
 icon: https://raw.githubusercontent.com/ymwang92/dsh-refkeeper/main/docs/images/icon.png

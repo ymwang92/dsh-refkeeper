@@ -31,6 +31,7 @@ const ReactDOM = require('react-dom') as {
 import { BATCH_MARKER, decodeBatch } from './core/batch.ts'
 import type { BatchEntry, CaptureBatch } from './core/batch.ts'
 import { parseAuthorLines } from './ui/authors.ts'
+import { captureScopeLabel } from './ui/scope-label.ts'
 import { exportFormatFlag, hasExportFormat, hasSelectedReferences, toggleExportFormat } from './ui/export-formats.ts'
 import type { ExportFormatOption, ExportFormatSelection } from './ui/export-formats.ts'
 import { cachedCommandSnapshot, entryReasonForMeta, parseManualSaveResult } from './ui/save-result.ts'
@@ -928,7 +929,7 @@ function PanelView(props: PanelViewProps): React.ReactElement {
     React.createElement('div', { style: { ...ROW_STYLE, justifyContent: 'space-between', gap: UI_TOKENS.spacing.sm } },
       React.createElement('span', { style: { fontWeight: 500 } }, `${text.batchHeading} · ${String(entries.length)}`),
       React.createElement('div', { style: { ...ROW_STYLE, flexShrink: 0 } },
-        React.createElement('span', { style: { opacity: 0.7, fontSize: UI_TOKENS.fontSize.caption } }, batch.scope),
+        React.createElement('span', { style: { opacity: 0.7, fontSize: UI_TOKENS.fontSize.caption } }, captureScopeLabel(batch.scope, text)),
         React.createElement('button', { type: 'button', onClick: onRefresh, style: { ...BASE_BUTTON, padding: '3px 7px' } }, text.refresh))),
     batch.truncated === true
       ? React.createElement('div', { role: 'status', style: { fontSize: UI_TOKENS.fontSize.caption, color: UI_TOKENS.color.warning } }, text.captureTruncated.replace('{chars}', String(batch.chars ?? 0)))

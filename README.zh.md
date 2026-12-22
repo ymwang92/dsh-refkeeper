@@ -266,6 +266,8 @@ LaTeX 匹配支持 `\cite`、`\citep`、`\citet`、`\citealp`、`\citeauthor`、
 /refs export --format=citation-macro-word --cite-text="书稿中首次提到 10.1234/example。"
 ```
 
+中英双语生成示例、重新生成说明和真实 stdio MCP 操作记录见[示例指南](docs/examples/README.md)与[MCP 演示](docs/demo.md)；公开开发方向见[路线图](ROADMAP.md)。
+
 文件写在会话工作区的 `refs/` 目录下。BibTeX 使用 `.bib`，RIS 使用 `.ris`，CSL-JSON 与 Zotero CSL-JSON 使用 `.json`，参考文献表使用 `.txt`，LaTeX 引用宏使用 `.tex`，Word 引用宏使用 `.txt`。要导出到别处，在面板里粘贴一次文件夹路径即可，之后记在 `refs/settings.json` 里。会话工作区之外的文件夹会被拒绝，因为宿主只允许写入工作区内。
 
 ## 输出示例

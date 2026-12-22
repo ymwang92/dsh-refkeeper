@@ -1,0 +1,4 @@
+[1] A. Vaswani, N. Shazeer, N. Parmar, et al., "Attention Is All You Need", Advances in Neural Information Processing Systems, vol. 30, pp. 5998-6008, 2017. doi: 10.48550/arXiv.1706.03762.
+[2] E. M. Bender, T. Gebru, A. McMillan-Major, et al., "On the Dangers of Stochastic Parrots: Can Language Models Be Too Big?", Proceedings of the 2021 ACM Conference on Fairness, Accountability, and Transparency, pp. 610-623, 2021. doi: 10.1145/3442188.3445922.
+[3] A. Turing, "Computing Machinery and Intelligence", Mind, vol. LIX, no. 236, pp. 433-460, 1950. doi: 10.1093/mind/LIX.236.433.
+[4] S. Russell and P. Norvig, "Artificial Intelligence: A Modern Approach", Pearson, 2021.

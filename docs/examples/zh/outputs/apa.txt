@@ -1,0 +1,4 @@
+Vaswani, A., Shazeer, N., Parmar, N., Uszkoreit, J., Jones, L., Gomez, A. N., Kaiser, L., & Polosukhin, I. (2017). Attention Is All You Need. Advances in Neural Information Processing Systems, 30, 5998-6008. https://doi.org/10.48550/arXiv.1706.03762
+Bender, E. M., Gebru, T., McMillan-Major, A., & Shmitchell, S. (2021). On the Dangers of Stochastic Parrots: Can Language Models Be Too Big?. Proceedings of the 2021 ACM Conference on Fairness, Accountability, and Transparency, 610-623. https://doi.org/10.1145/3442188.3445922
+Turing, A. (1950). Computing Machinery and Intelligence. Mind, LIX(236), 433-460. https://doi.org/10.1093/mind/LIX.236.433
+Russell, S., & Norvig, P. (2021). Artificial Intelligence: A Modern Approach. Pearson.

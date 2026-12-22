@@ -10,10 +10,13 @@
 - Added Unicode format defaults for `citation-macro` and `citation-macro-word`; `zotero-csl` already had a Unicode format default and is unchanged. Strategy priority is explicit option > saved/configured setting > format default.
 - Restored the capture-panel manuscript-text field; non-empty text is passed to `--cite-text` on export. Updated the bilingual hint to list identifier, LaTeX citekey, and author-year matching, and clarify that bare markers such as `[1]` are not recognized and structured exports ignore the text.
 - Updated the English and Chinese README citation-order documentation.
+- Localized the capture-scope label in the panel without changing the stored scope or host protocol.
+- Added a dependency-free generator and bilingual outputs for the five manuscript formats plus Zotero CSL; the generator asserts structural export bytes are unchanged when `citationText` is supplied.
+- Added a reproducible live stdio MCP demo, bilingual issue templates, and a public roadmap; linked the examples, demo, and roadmap from both READMEs and updated the registry entry description.
 
 ### Tests
 
-- `npx vitest run --maxWorkers=1`: 56 files / 725 tests passed.
+- `npx vitest run --maxWorkers=1`: 56 files / 726 tests passed.
 
 ## 未发布
 
@@ -25,10 +28,13 @@
 - 为 `citation-macro` 和 `citation-macro-word` 新增 Unicode 格式默认值；`zotero-csl` 的 Unicode 格式默认值此前已存在，本次未改动。策略优先级为：显式选项 > 已保存/配置设置 > 格式默认值。
 - 恢复捕获面板的书稿正文输入框；导出时会将非空正文传给 `--cite-text`。中英文提示列出标识符、LaTeX citekey 和作者-年份匹配，并说明裸编号如 `[1]` 不支持、结构化导出会忽略正文。
 - 更新中英文 README 的正文引用排序说明。
+- 在面板中本地化捕获范围标签，不改变已保存的范围值或宿主协议。
+- 增加无依赖生成器和中英双语示例，覆盖五种书稿格式与 Zotero CSL；生成器断言提供 `citationText` 时结构化导出字节不变。
+- 增加真实 stdio MCP 演示、中英双语 issue 模板与公开路线图；在双语 README 中加入示例、演示和路线图链接，并更新注册表条目说明。
 
 ### 测试
 
-- `npx vitest run --maxWorkers=1`：56 个文件 / 725 项测试通过。
+- `npx vitest run --maxWorkers=1`：56 个文件 / 726 项测试通过。
 
 ## 0.2.2 — 2026-12-18
 
