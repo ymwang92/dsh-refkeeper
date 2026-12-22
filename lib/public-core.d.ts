@@ -310,7 +310,7 @@ export declare function orderReferencesByCitations(refs: readonly StoredReferenc
  * records retain the standard capture-order fallback; IDs, not array indexes,
  * bridge extracted aliases to persisted references.
  */
-export declare function orderReferencesByCitationText(refs: readonly StoredReference[], citationText: string, citekeyStrategy?: CitekeyStrategy): NumberedReference[];
+export declare function orderReferencesByCitationText(refs: readonly StoredReference[], citationText: string, _citekeyStrategy?: CitekeyStrategy): NumberedReference[];
 /**
  * Render one reference in GB/T 7714-2015, APA 7, or IEEE plain-text form.
  * APA 7 lists up to 20 authors, then the first 19, an ellipsis, and the last;

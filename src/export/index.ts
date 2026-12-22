@@ -119,12 +119,11 @@ export interface RenderExportOptions {
 function orderForExport(
   refs: readonly StoredReference[],
   citationText: string | undefined,
-  citekeyStrategy: CitekeyStrategy,
 ): NumberedReference[] {
   const text = citationText?.trim() ?? ''
   return text === ''
     ? orderReferences(refs)
-    : orderReferencesByCitationText(refs, text, citekeyStrategy)
+    : orderReferencesByCitationText(refs, text)
 }
 
 export function renderExport(
@@ -144,7 +143,7 @@ export function renderExport(
   if (format === 'zotero-csl') return renderZoteroCslJson(clean, citekeyStrategy ?? 'unicode')
 
   const strategy = citekeyStrategy ?? 'unicode'
-  const ordered = orderForExport(clean, options?.citationText, strategy)
+  const ordered = orderForExport(clean, options?.citationText)
   if (format === 'citation-macro') {
     if ((options?.citationText?.trim() ?? '') === '') return renderCitationMacros(ordered, 'latex', strategy)
     const capture = orderReferences(clean)

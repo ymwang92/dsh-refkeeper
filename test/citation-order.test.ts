@@ -73,8 +73,8 @@ describe('citation-text reference ordering', () => {
 
       expect(orderReferencesByCitationText([first, second], `\\cite{${key}}`, strategy).map(({ ref }) => ref.id))
         .toEqual(['second', 'first'])
-      expect(orderReferencesByCitationText([first, second], `\\cite{${key.toLowerCase()}}`, strategy).map(({ ref }) => ref.id))
-        .toEqual(key === key.toLowerCase() ? ['second', 'first'] : ['first', 'second'])
+      expect(orderReferencesByCitationText([first, second], `\\cite{${key.toUpperCase()}}`, strategy).map(({ ref }) => ref.id))
+        .toEqual(['first', 'second'])
     },
   )
 
@@ -118,8 +118,10 @@ describe('citation-text reference ordering', () => {
     const secondUnicode = makeCiteKey(second, new Set(), 'unicode')
     const collision = reference({ id: 'third', title: 'Different title', authors: [{ family: 'Different' }], bibtexKey: firstUnicode })
 
-    expect(orderReferencesByCitationText([first, second, collision], `\\cite*{${firstUnicode}} \\citeauthor{${secondUnicode}}`, 'unicode')
+    expect(orderReferencesByCitationText([first, second, collision], `\\cite*{${firstUnicode}}`, 'unicode')
       .map(({ ref }) => ref.id)).toEqual(['first', 'second', 'third'])
+    expect(orderReferencesByCitationText([first, second, collision], `\\citeauthor{${secondUnicode}}`, 'unicode')
+      .map(({ ref }) => ref.id)).toEqual(['second', 'first', 'third'])
     expect(orderReferencesByCitationText([collision, first], `\\cite{${firstUnicode}}`, 'unicode').map(({ ref }) => ref.id))
       .toEqual(['first', 'third'])
   })

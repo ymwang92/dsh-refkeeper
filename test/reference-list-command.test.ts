@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { EXPORT_EXTENSIONS, renderExport } from '../src/export/index.ts'
+import { makeCiteKey } from '../src/export/citekey.ts'
 import { parseStoreCommand, runStoreCommand } from '../src/host/store-command.ts'
 import { coerceReference, writeStore } from '../src/store/io.ts'
 import { SCHEMA_VERSION } from '../src/store/types.ts'
@@ -122,4 +123,33 @@ describe('reference-list export command integration', () => {
     expect(output.indexOf('Beta reference')).toBeLessThan(output.indexOf('Alpha reference'))
     expect(output.split('\n')[0]).toContain('[1]')
   })
+
+  it.each(['legacy', 'better-bibtex', 'unicode'] as const)(
+    'orders generated %s keys through default gbt and macro exports',
+    async (keyStrategy) => {
+      const alpha = { ...reference('10.1234/alpha', 'Alpha reference'), bibtexKey: undefined }
+      const beta = { ...reference('10.1234/beta', 'Beta reference'), bibtexKey: undefined }
+      const key = makeCiteKey(beta, new Set(), keyStrategy)
+      await writeStore(workspace, { schemaVersion: SCHEMA_VERSION, updatedAt: NOW, references: [alpha, beta] })
+
+      for (const format of ['gbt-7714', 'citation-macro'] as const) {
+        const relativePath = `refs/exports/reference-list-${format}-${keyStrategy}.txt`
+        const result = await runStoreCommand(
+          `export --format=${format} --cite-text="\\cite{${key}}" --out=${relativePath} --all`,
+          { workspace, now: () => NOW },
+        )
+        expect(result.kind).toBe('success')
+
+        const output = await readFile(join(workspace, relativePath), 'utf8')
+        if (format === 'gbt-7714') {
+          expect(output.indexOf('Beta reference')).toBeLessThan(output.indexOf('Alpha reference'))
+        } else {
+          expect(output).toBe([
+            `\\cite{${makeCiteKey(beta, new Set(), 'legacy')}}`,
+            `\\cite{${makeCiteKey(alpha, new Set(), 'legacy')}}`,
+          ].join('\n'))
+        }
+      }
+    },
+  )
 })

@@ -122,6 +122,14 @@ describe('citation-order numbering', () => {
     expect(output.split('\n')[0]).toContain('[1]')
   })
 
+  it('matches a legacy citekey in the default reference-list renderer', () => {
+    const output = renderExport('gbt-7714', [second, first], undefined, {
+      citationText: '\\cite{alpha2024alpha}',
+    })
+
+    expect(output).toBe(renderExport('gbt-7714', [first, second]))
+  })
+
   it('keeps the macro order and the list order on the same numbering', () => {
     const text = '10.1234/beta then 10.1234/alpha'
     const list = renderExport('gbt-7714', [first, second], undefined, { citationText: text })

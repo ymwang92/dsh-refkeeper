@@ -9,6 +9,7 @@ import { LATEST_PROTOCOL_VERSION } from '@modelcontextprotocol/server'
 import { describe, expect, it } from 'vitest'
 
 import { renderExport } from '../src/export/index.ts'
+import { makeCiteKey } from '../src/export/citekey.ts'
 import { coerceReference } from '../src/store/io.ts'
 import type { StoredReference } from '../src/store/types.ts'
 
@@ -157,6 +158,32 @@ describe('MCP reference-list export integration', () => {
       const citekeyPayload = JSON.parse(citekeyTextOutput) as { readonly output: string }
       expect(citekeyPayload.output.indexOf('Beta reference'))
         .toBeLessThan(citekeyPayload.output.indexOf('Alpha reference'))
+
+      const generatedAlpha = { ...reference('10.1234/generated-alpha', 'Alpha reference'), bibtexKey: undefined }
+      const generatedBeta = { ...reference('10.1234/generated-beta', 'Beta reference'), bibtexKey: undefined }
+      for (const [index, keyStrategy] of (['unicode', 'better-bibtex'] as const).entries()) {
+        const key = makeCiteKey(generatedBeta, new Set(), keyStrategy)
+        const generatedCall = await request(7 + index, 'tools/call', {
+          name: 'ref_export',
+          arguments: {
+            format: 'apa',
+            references: [generatedAlpha, generatedBeta],
+            citationText: `\\cite{${key}}`,
+          },
+        })
+        expect(generatedCall.error).toBeUndefined()
+        const generatedResult = generatedCall.result as {
+          readonly isError?: boolean
+          readonly content?: readonly { readonly text?: string }[]
+        }
+        expect(generatedResult.isError).not.toBe(true)
+        const generatedText = generatedResult.content?.[0]?.text
+        expect(generatedText).toBeTypeOf('string')
+        if (typeof generatedText !== 'string') throw new Error('MCP generated-key export returned no text')
+        const generatedPayload = JSON.parse(generatedText) as { readonly output: string }
+        expect(generatedPayload.output.indexOf('Beta reference'))
+          .toBeLessThan(generatedPayload.output.indexOf('Alpha reference'))
+      }
 
       expect(existsSync(join(libraryDir, 'refs', 'refs.json'))).toBe(false)
     } finally {

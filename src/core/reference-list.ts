@@ -135,7 +135,7 @@ function identifiersFor(ref: StoredReference): readonly (readonly [IdentifierKin
 export function orderReferencesByCitationText(
   refs: readonly StoredReference[],
   citationText: string,
-  citekeyStrategy?: CitekeyStrategy,
+  _citekeyStrategy?: CitekeyStrategy,
 ): NumberedReference[] {
   const byIdentifier = new Map<string, string>()
   for (const ref of refs) {
@@ -156,9 +156,9 @@ export function orderReferencesByCitationText(
     parseOrder += 1
   }
 
-  const strategies: readonly CitekeyStrategy[] = citekeyStrategy === undefined
-    ? ['legacy', 'better-bibtex', 'unicode']
-    : [citekeyStrategy]
+  // Citation text has no export-strategy metadata. Match keys from every
+  // supported strategy so the body remains orderable regardless of output mode.
+  const strategies: readonly CitekeyStrategy[] = ['legacy', 'better-bibtex', 'unicode']
   const idsByKey = new Map<string, Set<string>>()
   for (const strategy of strategies) {
     const taken = new Set<string>()
