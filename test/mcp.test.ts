@@ -194,13 +194,13 @@ describe('stdio MCP server', () => {
       expect(zoteroText).toBeTypeOf('string')
       const zoteroPayload = JSON.parse(zoteroText ?? '{}') as { readonly output?: string }
       const zoteroItems = JSON.parse(zoteroPayload.output ?? '[]') as Array<Record<string, unknown>>
-      expect(zoteroItems[0]).toMatchObject({ id: 'mcp-export-smoke', 'citation-key': 'Examplendmcp' })
+      expect(zoteroItems[0]).toMatchObject({ id: 'mcp-export-smoke', 'citation-key': 'exampleMCPExpSmond' })
 
       const explicitZoteroExport = await request(8, 'tools/call', {
         name: 'ref_export',
         arguments: {
           format: 'zotero-csl',
-          citekeyStrategy: 'better-bibtex',
+          citekeyStrategy: 'unicode',
           references: [{
             id: 'mcp-export-smoke',
             type: 'journalArticle',
@@ -217,7 +217,7 @@ describe('stdio MCP server', () => {
       const explicitZoteroText = (explicitZoteroExport.result as { readonly content?: readonly { readonly text?: string }[] }).content?.[0]?.text
       const explicitZoteroPayload = JSON.parse(explicitZoteroText ?? '{}') as { readonly output?: string }
       const explicitZoteroItems = JSON.parse(explicitZoteroPayload.output ?? '[]') as Array<Record<string, unknown>>
-      expect(explicitZoteroItems[0]).toMatchObject({ id: 'mcp-export-smoke', 'citation-key': 'exampleMCPExpSmond' })
+      expect(explicitZoteroItems[0]).toMatchObject({ id: 'mcp-export-smoke', 'citation-key': 'Examplendmcp' })
       expect(existsSync(join(libraryDir, 'refs', 'refs.json'))).toBe(false)
     } finally {
       child.kill('SIGTERM')

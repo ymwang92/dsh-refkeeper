@@ -273,7 +273,7 @@ export function createRefkeeperMcpServer(options: RefkeeperMcpOptions = {}): Mcp
   })
 
   server.registerTool('ref_export', {
-    description: 'Render caller-supplied StoredReference records as BibTeX, RIS, CSL-JSON, Zotero CSL-JSON, GB/T 7714, APA 7, IEEE, or citation macros. Pass citationText to number the reference list by the first appearance of identifiers or generated LaTeX citekeys in the manuscript body. Stateless: does not read or write workspace refs/ files.',
+    description: 'Render caller-supplied StoredReference records as BibTeX, RIS, CSL-JSON, Zotero CSL-JSON, GB/T 7714, APA 7, IEEE, or citation macros. Pass citationText to number the reference list by the first appearance of identifiers, generated LaTeX citekeys, or author-year citations in the manuscript body. Stateless: does not read or write workspace refs/ files.',
     inputSchema: z.object({
       format: z.enum(['bibtex', 'bbt-bibtex', 'ris', 'csl-json', 'zotero-csl', 'gbt-7714', 'apa', 'ieee', 'citation-macro', 'citation-macro-word']),
       references: z.array(storedReferenceSchema).max(500),
@@ -281,8 +281,12 @@ export function createRefkeeperMcpServer(options: RefkeeperMcpOptions = {}): Mcp
       citationText: z.string().max(200_000).optional(),
     }).strict(),
   }, async ({ format, references, citekeyStrategy, citationText }) => {
+    const formatDefault = format === 'citation-macro' || format === 'citation-macro-word' || format === 'zotero-csl'
+      ? 'unicode'
+      : 'legacy'
     const effectiveCitekeyStrategy = citekeyStrategy
-      ?? (format === 'zotero-csl' ? 'unicode' : options.defaultCitekeyStrategy ?? 'legacy')
+      ?? options.defaultCitekeyStrategy
+      ?? formatDefault
     return textResult({
       format,
       count: references.length,

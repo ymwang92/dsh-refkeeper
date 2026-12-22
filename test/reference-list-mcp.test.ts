@@ -185,6 +185,30 @@ describe('MCP reference-list export integration', () => {
           .toBeLessThan(generatedPayload.output.indexOf('Alpha reference'))
       }
 
+      const macroCitationText = `\\cite{${makeCiteKey(generatedBeta, new Set(), 'unicode')}}`
+      const macroCall = await request(9, 'tools/call', {
+        name: 'ref_export',
+        arguments: {
+          format: 'citation-macro',
+          references: [generatedAlpha, generatedBeta],
+          citationText: macroCitationText,
+        },
+      })
+      expect(macroCall.error).toBeUndefined()
+      const macroResult = macroCall.result as {
+        readonly isError?: boolean
+        readonly content?: readonly { readonly text?: string }[]
+      }
+      expect(macroResult.isError).not.toBe(true)
+      const macroText = macroResult.content?.[0]?.text
+      expect(macroText).toBeTypeOf('string')
+      if (typeof macroText !== 'string') throw new Error('MCP default macro export returned no text')
+      expect(JSON.parse(macroText)).toEqual({
+        format: 'citation-macro',
+        count: 2,
+        output: renderExport('citation-macro', [generatedAlpha, generatedBeta], undefined, { citationText: macroCitationText }),
+      })
+
       const authorYearAlpha = {
         ...reference('10.1234/author-year-alpha', 'Alpha reference'),
         authors: [{ family: 'Alpha', given: 'Ada' }],
@@ -199,7 +223,7 @@ describe('MCP reference-list export integration', () => {
       }
       const authorYearReferences = [authorYearAlpha, authorYearBeta]
       const authorYearCitationText = 'See (Beta et al., 2024), then (Alpha, 2020).'
-      const authorYearCall = await request(9, 'tools/call', {
+      const authorYearCall = await request(10, 'tools/call', {
         name: 'ref_export',
         arguments: { format: 'apa', references: authorYearReferences, citationText: authorYearCitationText },
       })

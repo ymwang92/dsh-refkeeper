@@ -145,6 +145,14 @@ describe('citation-text reference ordering', () => {
       .map(({ ref }) => ref.id)).toEqual(['multiple', 'single', 'ampersand', 'and'])
   })
 
+  it('orders author-year citations within one parenthetical from left to right', () => {
+    const alpha = reference({ id: 'alpha', authors: [{ family: 'Alpha' }], year: 2020 })
+    const beta = reference({ id: 'beta', authors: [{ family: 'Beta' }, { family: 'Ng' }, { family: 'Li' }], year: 2024 })
+
+    expect(orderReferencesByCitationText([alpha, beta], '(Beta et al., 2024; Alpha, 2020)')
+      .map(({ ref }) => ref.id)).toEqual(['beta', 'alpha'])
+  })
+
   it('matches narrative citations at the author start and normalizes case, whitespace, NFKC, and year suffixes', () => {
     const smith = reference({ id: 'smith', authors: [{ family: 'Smith' }], year: 2020 })
     const jones = reference({ id: 'jones', authors: [{ family: 'Jones' }, { family: 'Lee' }], year: 2021 })

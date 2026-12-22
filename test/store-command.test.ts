@@ -91,8 +91,8 @@ function fencingFs(writes: Write[], inside: boolean): HostFsLike {
 }
 
 describe('registry settings', () => {
-  it('defaults the citekey strategy to legacy when no setting is stored', async () => {
-    expect((await readStoreSettings(workspace)).citekeyStrategy).toBe('legacy')
+  it('leaves the citekey strategy unset when no setting is stored', async () => {
+    expect((await readStoreSettings(workspace)).citekeyStrategy).toBeUndefined()
   })
 
   it('persists endpoint overrides and private mode while preserving the export directory', async () => {
@@ -246,7 +246,7 @@ describe('CSL-JSON export format', () => {
     expect(items[0]).toMatchObject({ type: 'article-journal', title: 'A verified CSL export fixture' })
   })
 
-  it('defaults Zotero CSL to Unicode keys and honors an explicit citekey strategy', async () => {
+  it('uses saved citekey strategy before Zotero CSL default and honors an explicit override', async () => {
     const { encodeFlag } = await import('../src/ui/payload.ts')
     const settingsPayload = encodeFlag('payload', { citekeyStrategy: 'better-bibtex' })
     const settingsResult = await runStoreCommand(`settings ${settingsPayload}`, { workspace, now: () => NOW })
@@ -267,7 +267,7 @@ describe('CSL-JSON export format', () => {
     const outputDir = join(workspace, 'refs', 'exports')
     const defaultFile = (await readdir(outputDir)).find((file) => file.endsWith('.json'))
     const defaultItems = JSON.parse(await readFile(join(outputDir, defaultFile ?? ''), 'utf8')) as Array<Record<string, unknown>>
-    expect(defaultItems[0]).toMatchObject({ id: verified.id, 'citation-key': 'Example2024mcp' })
+    expect(defaultItems[0]).toMatchObject({ id: verified.id, 'citation-key': 'exampleMCPExpSmo2024' })
 
     const explicitResult = await runStoreCommand('export --format=zotero-csl --citekey=legacy --out=refs/exports/zotero-legacy.json --all', {
       workspace,

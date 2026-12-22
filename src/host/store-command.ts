@@ -881,7 +881,7 @@ async function readSettings(workspace: string): Promise<StoreSettings> {
 /** Load persisted settings for an MCP/export entrypoint without loading references. */
 export async function readStoreSettings(libraryDir: string): Promise<StoreSettings> {
   const state = await readSettingsState(libraryDir)
-  return { ...state.settings, citekeyStrategy: state.registry.settings.citekeyStrategy }
+  return state.settings
 }
 
 export async function readRegistrySettings(workspace: string): Promise<NormalizedRegistrySettings> {
@@ -1044,7 +1044,10 @@ function citekeyStrategyForExport(
   format: ExportFormat,
   savedStrategy: CitekeyStrategy | undefined,
 ): CitekeyStrategy {
-  return options.citekeyStrategy ?? (format === 'zotero-csl' ? 'unicode' : savedStrategy ?? 'legacy')
+  const formatDefault = format === 'citation-macro' || format === 'citation-macro-word' || format === 'zotero-csl'
+    ? 'unicode'
+    : 'legacy'
+  return options.citekeyStrategy ?? savedStrategy ?? formatDefault
 }
 
 /**

@@ -26,7 +26,7 @@ If this plugin saves you time, a star on GitHub helps other people find it. If y
   in the entry is what the registry returned, not what the conversation
   happened to contain.
 - **Writes annotations.** After a capture, the model already running the session writes four short fields per entry: a summary, why the paper is relevant here, a supporting quote, and caveats. A quote that does not appear in the conversation is dropped.
-- **Exports.** BibTeX, RIS, explicit CSL-JSON, or both (BibTeX + RIS); reference lists in GB/T 7714, APA 7, and IEEE; and LaTeX/Word citation macros. Supply manuscript text with `--cite-text` (or MCP `citationText`) to order lists and macros by each identifier's first occurrence; without it, the host command retains capture order and MCP preserves the supplied reference order. Only identifiers name a reference, so a bare marker such as `[1]` or `(Smith, 2020)` reorders nothing; that option lives on the command line and the MCP tool, not in the panel. The export can cover the last capture, the entries you ticked, or the whole library. PMIDs and PMCIDs go into the export as well.
+- **Exports.** BibTeX, RIS, explicit CSL-JSON, or both (BibTeX + RIS); reference lists in GB/T 7714, APA 7, and IEEE; and LaTeX/Word citation macros. Supply manuscript text with `--cite-text` (or MCP `citationText`) to order lists and macros by the first recognized identifier, LaTeX citekey, or author-year citation. Without a body or a recognized citation, the host command retains capture order and MCP preserves the supplied reference order. This option is available on the command line and MCP, not in the panel; see “Ordering from manuscript text” for supported syntax and limits. The export can cover the last capture, the entries you ticked, or the whole library. PMIDs and PMCIDs go into the export as well.
 - **Audits the library.** Read-only reports summarize the main library and quarantine, and check supplied text for missing, uncited, or malformed numeric citations.
 - **Says where the references are stored.** After a capture the panel tells you how many references it stored and that they live in the workspace's `refs/refs.json`. The folder below is where the `.bib`, `.ris`, `.json`, `.txt` and `.tex` export files are written, not where the library is.
 
@@ -34,7 +34,7 @@ If this plugin saves you time, a star on GitHub helps other people find it. If y
 
 Version 0.2.2 also ships a standalone MCP server with eight tools: `ref_extract`, `ref_verify`, `ref_export`, `ref_library_list`, `ref_library_get`, `ref_library_save`, `ref_audit`, and `ref_consistency`. The audit tools are read-only; `ref_audit` summarizes the local library and `ref_consistency` checks caller-supplied text. The server is independent of DSH and shares its extraction, verification, export, audit, and `refs/` library formats; point both clients at the same library directory to share entries.
 
-MCP `ref_export` accepts `bibtex`, `bbt-bibtex`, `ris`, `csl-json`, `zotero-csl`, `gbt-7714`, `apa`, `ieee`, `citation-macro`, and `citation-macro-word`. Pass `citationText` for GB/T/APA/IEEE lists or citation macros to order them by the first occurrence of identifiers in the manuscript; when omitted, the supplied reference order is retained. Structured formats ignore `citationText`. The CLI-only `both` format remains BibTeX + RIS.
+MCP `ref_export` accepts `bibtex`, `bbt-bibtex`, `ris`, `csl-json`, `zotero-csl`, `gbt-7714`, `apa`, `ieee`, `citation-macro`, and `citation-macro-word`. Pass `citationText` for GB/T/APA/IEEE lists or citation macros to order them by the first recognized identifier, LaTeX citekey, or author-year citation in the manuscript; when omitted or when no citation is recognized, the supplied reference order is retained. Structured formats ignore `citationText`. The CLI-only `both` format remains BibTeX + RIS.
 
 There are two transports: local **stdio** (`refkeeper-mcp`) and **Streamable HTTP** (`refkeeper-mcp-http`). Stdio is the default for local clients. Start the HTTP server with:
 
@@ -252,7 +252,13 @@ When the scan budget truncates a capture, the command and panel say that the new
 
 CSL-JSON exports standard CSL bibliographic fields. Refkeeper verification status is not a CSL-JSON field, so the export does not distinguish verified references from manual entries; keep the annotated record if you need that status.
 
-The reference-list and citation-macro formats come out in capture order. To order them by the manuscript instead, hand the body to `--cite-text` on the command line (or `citationText` to the MCP tool): identifiers in it — DOI, PMID, `arXiv:`, ISBN — decide the order, while a plain marker such as `[1]` names no reference and reorders nothing. Structured exports ignore citation text; `--format=both` remains BibTeX + RIS and cannot be combined with another format.
+#### Ordering from manuscript text
+
+The reference-list and citation-macro formats retain their existing capture/input order unless the body is supplied with `--cite-text` (CLI) or `citationText` (MCP). The first recognized occurrences of identifiers (for example DOI, PMID, arXiv, ISBN, or URL), LaTeX citekeys, and author-year citations are merged into one order; unmatched references follow in their original order.
+
+LaTeX matching recognizes `\cite`, `\citep`, `\citet`, `\citealp`, `\citeauthor`, `\citeyear`, and `\nocite`, including `*` variants and one or two optional `[...]` arguments. Comma-separated keys within a command follow their written order; `\nocite{*}` is ignored. Citekeys are case-sensitive exact matches against the union of keys generated by the `legacy`, `better-bibtex`, and `unicode` strategies. Collision suffixes follow export generation order; a key that maps to more than one reference is ignored. Citation-macro and citation-macro-word formats default to Unicode citekeys, unless an explicit `--citekey` or saved `citekeyStrategy` setting overrides that default.
+
+Author-year matching recognizes parenthetical forms such as `(Smith, 2020)`, `(Smith & Jones, 2020)`, and `(Smith et al., 2020)`, narrative forms such as `Smith et al. (2020)`, semicolon-separated citations in one parenthetical, and year suffixes such as `2020a`/`2020b`. If multiple references share the same first author and year, the citation is ignored rather than guessed. Bare numeric markers such as `[1]` and `[2-5]`, prefixed forms such as `(e.g., Smith et al., 2020)`, and page locators such as `(Smith et al., 2020, p. 12)` are not recognized. The five structured formats—BibTeX, Better BibTeX, RIS, CSL-JSON, and Zotero CSL-JSON—ignore citation text. `--format=both` remains BibTeX + RIS and cannot be combined with another format.
 
 The same steps as commands:
 
@@ -403,7 +409,7 @@ Without `--save`, `/refs capture` only previews candidates. Export defaults to t
 last saved capture; `--all` exports the library instead. Long identifiers are
 passed base64url-encoded because real ids contain spaces, `<>`, `;` and parentheses.
 
-`--cite-text` is valid for GB/T 7714, APA 7, IEEE, and the LaTeX/Word citation-macro formats. It orders the reference list and macros by the first occurrence of each identifier in the supplied manuscript text. Without it, the host command keeps capture order. `--format=both` is the BibTeX + RIS shorthand and cannot be combined with another `--format` value.
+`--cite-text` is valid for GB/T 7714, APA 7, IEEE, and the LaTeX/Word citation-macro formats. It orders the reference list and macros by the first recognized identifier, LaTeX citekey, or author-year citation in the supplied manuscript text; without a recognized match, the host command keeps capture order. See “Ordering from manuscript text” above for matching syntax and limits. `--format=both` is the BibTeX + RIS shorthand and cannot be combined with another `--format` value.
 
 The same work is stored once even if both tables knew about it: a reference that
 quarantined first and was captured successfully later is merged by identity
@@ -420,7 +426,7 @@ export.
 | `ref_capture` | collect candidate references from the conversation |
 | `ref_verify` | check one identifier or title against the registries |
 | `ref_save` | store a reference with annotations you supply |
-| `ref_export` | render supplied references as BibTeX, Better BibTeX, RIS, CSL-JSON, Zotero CSL-JSON, GB/T 7714, APA 7, IEEE, or LaTeX/Word citation macros; `citationText` orders lists/macros by first identifier occurrence and is ignored by structured formats |
+| `ref_export` | render supplied references as BibTeX, Better BibTeX, RIS, CSL-JSON, Zotero CSL-JSON, GB/T 7714, APA 7, IEEE, or LaTeX/Word citation macros; `citationText` orders lists/macros by the first recognized identifier, LaTeX citekey, or author-year citation and is ignored by structured formats |
 | `ref_ping` | report which host services and registries are reachable |
 
 ## Files

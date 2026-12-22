@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -124,6 +124,7 @@ describe('reference-list export command integration', () => {
     expect(output.split('\n')[0]).toContain('[1]')
   })
 
+  // HANDOFF §8.6: citation-macro formats use Unicode when no strategy is saved or explicitly supplied.
   it.each(['legacy', 'better-bibtex', 'unicode'] as const)(
     'orders generated %s keys through default gbt and macro exports',
     async (keyStrategy) => {
@@ -132,7 +133,7 @@ describe('reference-list export command integration', () => {
       const key = makeCiteKey(beta, new Set(), keyStrategy)
       await writeStore(workspace, { schemaVersion: SCHEMA_VERSION, updatedAt: NOW, references: [alpha, beta] })
 
-      for (const format of ['gbt-7714', 'citation-macro'] as const) {
+      for (const format of ['gbt-7714', 'citation-macro', 'citation-macro-word'] as const) {
         const relativePath = `refs/exports/reference-list-${format}-${keyStrategy}.txt`
         const result = await runStoreCommand(
           `export --format=${format} --cite-text="\\cite{${key}}" --out=${relativePath} --all`,
@@ -144,14 +145,47 @@ describe('reference-list export command integration', () => {
         if (format === 'gbt-7714') {
           expect(output.indexOf('Beta reference')).toBeLessThan(output.indexOf('Alpha reference'))
         } else {
-          expect(output).toBe([
-            `\\cite{${makeCiteKey(beta, new Set(), 'legacy')}}`,
-            `\\cite{${makeCiteKey(alpha, new Set(), 'legacy')}}`,
-          ].join('\n'))
+          const macroLines = [
+            `\\cite{${makeCiteKey(beta, new Set(), 'unicode')}}`,
+            `\\cite{${makeCiteKey(alpha, new Set(), 'unicode')}}`,
+          ]
+          const expected = macroLines
+            .map((line) => format === 'citation-macro-word' ? `{ ${line} }` : line)
+            .join('\n')
+          expect(output).toBe(expected)
         }
       }
     },
   )
+
+  it('uses saved citekey settings before macro defaults and explicit options before saved settings', async () => {
+    const alpha = { ...reference('10.1234/alpha', 'Alpha reference'), bibtexKey: undefined }
+    const beta = { ...reference('10.1234/beta', 'Beta reference'), bibtexKey: undefined }
+    await writeStore(workspace, { schemaVersion: SCHEMA_VERSION, updatedAt: NOW, references: [alpha, beta] })
+    await writeFile(join(workspace, 'refs', 'settings.json'), JSON.stringify({ citekeyStrategy: 'better-bibtex' }))
+    const citationText = `\\cite{${makeCiteKey(beta, new Set(), 'unicode')}}`
+
+    for (const format of ['citation-macro', 'citation-macro-word'] as const) {
+      for (const [index, strategy] of (['better-bibtex', 'unicode'] as const).entries()) {
+        const relativePath = `refs/exports/reference-list-strategy-priority-${format}-${index}.txt`
+        const explicitOption = index === 0 ? '' : ` --citekey=${strategy}`
+        const result = await runStoreCommand(
+          `export --format=${format}${explicitOption} --cite-text="${citationText}" --out=${relativePath} --all`,
+          { workspace, now: () => NOW },
+        )
+
+        expect(result.kind).toBe('success')
+        const macroLines = [
+          `\\cite{${makeCiteKey(beta, new Set(), strategy)}}`,
+          `\\cite{${makeCiteKey(alpha, new Set(), strategy)}}`,
+        ]
+        const expected = macroLines
+          .map((line) => format === 'citation-macro-word' ? `{ ${line} }` : line)
+          .join('\n')
+        expect(await readFile(join(workspace, relativePath), 'utf8')).toBe(expected)
+      }
+    }
+  })
 
   it.each(['apa', 'gbt-7714'] as const)(
     'orders keyless structured author-year citations through runStoreCommand for %s',
