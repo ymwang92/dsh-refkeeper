@@ -1,0 +1,56 @@
+TY  - CONF
+AU  - Bender, Emily M.
+AU  - Gebru, Timnit
+AU  - McMillan-Major, Angelina
+AU  - Shmitchell, Shmargaret
+TI  - On the Dangers of Stochastic Parrots: Can Language Models Be Too Big?
+T2  - Proceedings of the 2021 ACM Conference on Fairness, Accountability, and Transparency
+PY  - 2021
+SP  - 610
+EP  - 623
+DO  - 10.1145/3442188.3445922
+N1  - Status: manual entry, stored without registry verification.
+ER  - 
+
+TY  - BOOK
+AU  - Russell, Stuart
+AU  - Norvig, Peter
+TI  - Artificial Intelligence: A Modern Approach
+PY  - 2021
+PB  - Pearson
+SN  - 9780134610993
+N1  - Status: manual entry, stored without registry verification.
+ER  - 
+
+TY  - JOUR
+AU  - Turing, Alan
+TI  - Computing Machinery and Intelligence
+T2  - Mind
+PY  - 1950
+VL  - LIX
+IS  - 236
+SP  - 433
+EP  - 460
+DO  - 10.1093/mind/LIX.236.433
+N1  - Status: manual entry, stored without registry verification.
+ER  - 
+
+TY  - CONF
+AU  - Vaswani, Ashish
+AU  - Shazeer, Noam
+AU  - Parmar, Niki
+AU  - Uszkoreit, Jakob
+AU  - Jones, Llion
+AU  - Gomez, Aidan N.
+AU  - Kaiser, Lukasz
+AU  - Polosukhin, Illia
+TI  - Attention Is All You Need
+T2  - Advances in Neural Information Processing Systems
+PY  - 2017
+VL  - 30
+SP  - 5998
+EP  - 6008
+DO  - 10.48550/arXiv.1706.03762
+AN  - arXiv:1706.03762
+N1  - Status: manual entry, stored without registry verification.
+ER  - 

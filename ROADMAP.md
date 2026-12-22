@@ -8,7 +8,7 @@ This is a public direction-of-travel summary, not a release schedule.
 | ② | Citation integrity | Complete | Registry-backed identity checks and readable verification results for captured references. |
 | ③ | Manuscript exports | Complete | GB/T 7714, APA 7, IEEE, LaTeX/Word citation macros, and ordering by identifier, citekey, or author-year text. |
 | ④ | Operationalization | In progress | Bilingual examples and live demo, issue templates, registry metadata, and clearer contribution paths. |
-| ⑤ | Reliability hardening | Partial | Existing tests and atomic-first storage are in place; persistent cache policy and broader storage guarantees remain open. |
+| ⑤ | Reliability hardening | Partial | Existing tests and atomic-first storage are in place; persistent caching still needs TTL and concurrent-query support. |
 | ⑥ | Chinese research workflows | Partial | Chinese reference output and citekeys are supported; CNKI/Wanfang metadata and title matching remain open. |
 | ⑦ | Team collaboration | Not started | Shared-library workflows, review/CI citation checks, and conflict-aware collaboration. |
 | ⑧ | Hosted access | Not started | Authentication and a secure public HTTPS service. |

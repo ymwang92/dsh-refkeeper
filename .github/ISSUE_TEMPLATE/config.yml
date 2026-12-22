@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: README and usage guide
+    url: https://github.com/ymwang92/dsh-refkeeper#readme
+    about: Check the setup, supported formats, and troubleshooting notes before opening an issue.
+  - name: npm package information
+    url: https://www.npmjs.com/package/dsh-refkeeper
+    about: Review the published package details and installation instructions.

@@ -13,6 +13,7 @@
 - Localized the capture-scope label in the panel without changing the stored scope or host protocol.
 - Added a dependency-free generator and bilingual outputs for the five manuscript formats plus Zotero CSL; the generator asserts structural export bytes are unchanged when `citationText` is supplied.
 - Added a reproducible live stdio MCP demo, bilingual issue templates, and a public roadmap; linked the examples, demo, and roadmap from both READMEs and updated the registry entry description.
+- Added a GitHub issue-template configuration and bilingual BibTeX/RIS examples; generated structured outputs are checked byte-for-byte with and without citation text.
 
 ### Tests
 
@@ -31,6 +32,7 @@
 - 在面板中本地化捕获范围标签，不改变已保存的范围值或宿主协议。
 - 增加无依赖生成器和中英双语示例，覆盖五种书稿格式与 Zotero CSL；生成器断言提供 `citationText` 时结构化导出字节不变。
 - 增加真实 stdio MCP 演示、中英双语 issue 模板与公开路线图；在双语 README 中加入示例、演示和路线图链接，并更新注册表条目说明。
+- 增加 GitHub issue 模板配置与中英双语 BibTeX/RIS 示例；生成器会逐字节校验提供或不提供引用正文时结构化导出保持一致。
 
 ### 测试
 

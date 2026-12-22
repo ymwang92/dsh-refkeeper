@@ -1,6 +1,6 @@
 # Citation-order examples
 
-The `en/` and `zh/` directories contain the same manually curated references and translated manuscript text. Each `outputs/` folder contains GB/T 7714, APA 7, IEEE, LaTeX macro, Word macro, and Zotero CSL-JSON examples. The structured Zotero CSL output is expected to be byte-identical whether or not manuscript text is supplied.
+The `en/` and `zh/` directories contain the same manually curated references and translated manuscript text. Each `outputs/` folder contains GB/T 7714, APA 7, IEEE, LaTeX macro, Word macro, BibTeX, RIS, and Zotero CSL-JSON examples. The structured BibTeX, RIS, and Zotero CSL outputs are expected to be byte-identical whether or not manuscript text is supplied.
 
 Regenerate every output from the repository root with Node.js:
 

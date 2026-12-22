@@ -9,6 +9,12 @@ const manuscriptFormats = [
   ['citation-macro-word', 'citation-macro-word.txt'],
 ]
 
+const structuralFormats = [
+  ['bibtex', 'bibtex.bib'],
+  ['ris', 'ris.ris'],
+  ['zotero-csl', 'zotero-csl.json'],
+]
+
 for (const language of ['en', 'zh']) {
   const directory = new URL(`${language}/`, import.meta.url)
   const references = JSON.parse(await readFile(new URL('references.json', directory), 'utf8'))
@@ -21,10 +27,12 @@ for (const language of ['en', 'zh']) {
     await writeFile(new URL(filename, outputDirectory), output, 'utf8')
   }
 
-  const structural = renderExport('zotero-csl', references)
-  const withCitationText = renderExport('zotero-csl', references, undefined, { citationText: manuscript })
-  if (structural !== withCitationText) {
-    throw new Error(`${language}: structural Zotero CSL output changed when citation text was supplied`)
+  for (const [format, filename] of structuralFormats) {
+    const structural = renderExport(format, references)
+    const withCitationText = renderExport(format, references, undefined, { citationText: manuscript })
+    if (structural !== withCitationText) {
+      throw new Error(`${language}: structural ${format} output changed when citation text was supplied`)
+    }
+    await writeFile(new URL(filename, outputDirectory), structural, 'utf8')
   }
-  await writeFile(new URL('zotero-csl.json', outputDirectory), structural, 'utf8')
 }
