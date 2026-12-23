@@ -65,15 +65,15 @@ export const DEFAULT_SOURCE_TIMEOUT_MS = 4_000
 export const DEFAULT_TOTAL_BUDGET_MS = 8_000
 export const DEFAULT_CACHE_TTL_MS = 10 * 60_000
 
-interface CacheEntry {
+export interface LookupCacheEntry {
   readonly body: string
   readonly expiresAt: number
 }
 
 /** Tiny TTL cache keyed by URL; only successful responses are stored. */
 export class LookupCache {
-  private readonly entries = new Map<string, CacheEntry>()
-  private readonly ttlMs: number
+  protected readonly entries = new Map<string, LookupCacheEntry>()
+  protected readonly ttlMs: number
 
   // Plain assignment rather than a parameter property: Node's strip-only
   // TypeScript loader (used by the smoke script) rejects parameter properties.
@@ -94,6 +94,12 @@ export class LookupCache {
   set(url: string, body: string, now: number): void {
     this.entries.set(url, { body, expiresAt: now + this.ttlMs })
   }
+
+  /** Persistent caches hydrate once before a lookup; memory caches do nothing. */
+  async initialize(_now: number): Promise<void> {}
+
+  /** Persistent caches flush successful parsed responses; memory caches do nothing. */
+  async persist(_now: number): Promise<void> {}
 
   get size(): number {
     return this.entries.size
@@ -249,10 +255,100 @@ function fallbackRetryDelayMs(attempt: number, initialDelayMs: number): number {
   return Math.min(initialDelayMs * multiplier, MAX_RETRY_DELAY_MS)
 }
 
-/** GET one URL with cache, per-attempt timeout and 429/5xx retry. */
+interface InFlightFetch {
+  readonly controller: AbortController
+  readonly promise: Promise<string>
+  waiters: number
+  settled: boolean
+}
+
+interface FetcherFlights {
+  readonly withoutCache: Map<string, InFlightFetch>
+  readonly byCache: WeakMap<LookupCache, Map<string, InFlightFetch>>
+}
+
+const inFlightByFetcher = new WeakMap<Fetcher, FetcherFlights>()
+
+function flightsFor(options: FetchTextOptions): Map<string, InFlightFetch> {
+  let flights = inFlightByFetcher.get(options.fetcher)
+  if (flights === undefined) {
+    flights = { withoutCache: new Map(), byCache: new WeakMap() }
+    inFlightByFetcher.set(options.fetcher, flights)
+  }
+  if (options.cache === undefined) return flights.withoutCache
+  let scoped = flights.byCache.get(options.cache)
+  if (scoped === undefined) {
+    scoped = new Map()
+    flights.byCache.set(options.cache, scoped)
+  }
+  return scoped
+}
+
+function flightKey(url: string, options: FetchTextOptions): string {
+  return `${url}\n${String(options.timeoutMs)}\n${String(options.retries)}\n${String(options.retryDelayMs)}`
+}
+
+function releaseFlight(request: InFlightFetch): void {
+  request.waiters = Math.max(0, request.waiters - 1)
+  if (request.waiters === 0 && !request.settled) {
+    request.controller.abort(new DOMException('The operation was aborted', 'AbortError'))
+  }
+}
+
+function waitForFlight(request: InFlightFetch, signal: AbortSignal | undefined): Promise<string> {
+  request.waiters += 1
+  return new Promise<string>((resolve, reject) => {
+    let finished = false
+    const finish = (settle: (value: never) => void, value: unknown): void => {
+      if (finished) return
+      finished = true
+      signal?.removeEventListener('abort', onAbort)
+      releaseFlight(request)
+      settle(value as never)
+    }
+    const onAbort = (): void => {
+      finish(reject, signal?.reason ?? new DOMException('The operation was aborted', 'AbortError'))
+    }
+    if (signal?.aborted === true) {
+      onAbort()
+      return
+    }
+    signal?.addEventListener('abort', onAbort, { once: true })
+    request.promise.then(
+      (value) => finish(resolve, value),
+      (error: unknown) => finish(reject, error),
+    )
+  })
+}
+
+/** GET one URL with cache, shared in-flight work, per-attempt timeout and retry. */
 async function fetchText(url: string, options: FetchTextOptions): Promise<string> {
+  if (options.signal?.aborted === true) {
+    throw options.signal.reason ?? new DOMException('The operation was aborted', 'AbortError')
+  }
   const cached = options.cache?.get(url, options.now())
   if (cached !== undefined) return cached
+
+  const flights = flightsFor(options)
+  const key = flightKey(url, options)
+  let request = flights.get(key)
+  if (request === undefined) {
+    const controller = new AbortController()
+    const pending = fetchTextUncached(url, { ...options, cache: undefined, signal: controller.signal })
+    request = { controller, promise: pending, waiters: 0, settled: false }
+    const created = request
+    flights.set(key, created)
+    const remove = (): void => {
+      created.settled = true
+      if (flights.get(key) === created) flights.delete(key)
+    }
+    void pending.then(remove, remove)
+  }
+  return waitForFlight(request, options.signal)
+}
+
+/** One shared registry request sequence, including its bounded retry policy. */
+async function fetchTextUncached(url: string, options: FetchTextOptions): Promise<string> {
 
   let lastError: unknown
   for (let attempt = 0; attempt <= options.retries; attempt += 1) {
@@ -318,6 +414,7 @@ export async function lookupRecords(identity: LookupIdentity, options: LookupOpt
   const fetcher = options.fetcher ?? defaultFetcher
   const cache = options.cache
   const now = options.now ?? Date.now
+  if (cache !== undefined && options.signal?.aborted !== true) await cache.initialize(now())
   const sleep = options.sleep ?? sleepMs
   const retries = options.retries ?? 2
   const retryDelayMs = options.retryDelayMs ?? 250
@@ -346,18 +443,27 @@ export async function lookupRecords(identity: LookupIdentity, options: LookupOpt
         const searchBody = await fetchText(task.url, fetchOptions)
         const uid = parsePmcSearchUid(searchBody)
         // Cache each step only after its response matches that endpoint's contract.
-        cache?.set(task.url, searchBody, now())
+        if (cache !== undefined) {
+          cache.set(task.url, searchBody, now())
+          await cache.persist(now())
+        }
         if (uid === undefined) return { source: task.source, records: [] }
 
         const pmcUrl = pmcSummaryUrl(uid, contact)
         const pmcBody = await fetchText(pmcUrl, fetchOptions)
         const pmid = parsePmcSummaryPmid(pmcBody, uid)
-        cache?.set(pmcUrl, pmcBody, now())
+        if (cache !== undefined) {
+          cache.set(pmcUrl, pmcBody, now())
+          await cache.persist(now())
+        }
 
         const pubmedUrl = pubmedIdUrl(pmid, contact)
         const pubmedBody = await fetchText(pubmedUrl, fetchOptions)
         const records = parsePubMedSummary(pubmedBody)
-        cache?.set(pubmedUrl, pubmedBody, now())
+        if (cache !== undefined) {
+          cache.set(pubmedUrl, pubmedBody, now())
+          await cache.persist(now())
+        }
         return { source: task.source, records }
       }
 
@@ -366,7 +472,10 @@ export async function lookupRecords(identity: LookupIdentity, options: LookupOpt
       // A 2xx response is not a cacheable success until its body matches the
       // requested source contract. Otherwise a transient HTML/malformed body
       // would poison retries for the full cache TTL.
-      cache?.set(task.url, body, now())
+      if (cache !== undefined) {
+        cache.set(task.url, body, now())
+        await cache.persist(now())
+      }
       return { source: task.source, records }
     } catch (error) {
       // A 404 means "this registry does not have that work", which is a real

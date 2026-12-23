@@ -1,6 +1,6 @@
-import { t as LookupCache } from "./lookup-kamDa9zc.js";
+import { t as LookupCache } from "./lookup-B0sylvql.js";
 import { Context } from "@deepseek-ai/cordis";
-/** Package identity used by diagnostics and the client registrant label. */
+/** Process-local fallback for calls that do not expose a workspace path. */
 export declare const verifyCache: LookupCache;
 /** Cordis service key this plugin provides. */
 export declare const SERVICE_KEY = "refkeeper";

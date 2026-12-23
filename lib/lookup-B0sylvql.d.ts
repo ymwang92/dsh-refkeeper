@@ -104,13 +104,21 @@ interface LookupResult {
   /** Sources that answered, whether or not they found anything. */
   readonly answered: readonly SourceId[];
 }
+interface LookupCacheEntry {
+  readonly body: string;
+  readonly expiresAt: number;
+}
 /** Tiny TTL cache keyed by URL; only successful responses are stored. */
 declare class LookupCache {
-  private readonly entries;
-  private readonly ttlMs;
+  protected readonly entries: Map<string, LookupCacheEntry>;
+  protected readonly ttlMs: number;
   constructor(ttlMs?: number);
   get(url: string, now: number): string | undefined;
   set(url: string, body: string, now: number): void;
+  /** Persistent caches hydrate once before a lookup; memory caches do nothing. */
+  initialize(_now: number): Promise<void>;
+  /** Persistent caches flush successful parsed responses; memory caches do nothing. */
+  persist(_now: number): Promise<void>;
   get size(): number;
 }
 interface VerifyOutcome {

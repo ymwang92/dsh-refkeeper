@@ -298,6 +298,39 @@ describe('lookupRecords', () => {
     expect(calls).toBe(1)
   })
 
+  it('shares an in-flight URL without letting one caller abort another', async () => {
+    let crossrefCalls = 0
+    let crossrefAborts = 0
+    let announceCrossrefStarted: (() => void) | undefined
+    let releaseCrossref: (() => void) | undefined
+    const crossrefStarted = new Promise<void>((resolve) => { announceCrossrefStarted = resolve })
+    const fetcher: Fetcher = async (url, { signal }) => {
+      if (!url.includes('api.crossref.org')) return respond(404, 'not found')
+      crossrefCalls += 1
+      announceCrossrefStarted?.()
+      return await new Promise<HttpResult>((resolve, reject) => {
+        releaseCrossref = () => resolve(respond(200, crossrefEnvelope))
+        signal?.addEventListener('abort', () => {
+          crossrefAborts += 1
+          reject(new DOMException('Aborted', 'AbortError'))
+        }, { once: true })
+      })
+    }
+    const cache = new LookupCache()
+    const controller = new AbortController()
+    const first = lookupRecords({ doi: '10.1000/abc' }, { fetcher, cache, retries: 0, signal: controller.signal })
+    const second = lookupRecords({ doi: '10.1000/abc' }, { fetcher, cache, retries: 0 })
+    await crossrefStarted
+
+    controller.abort()
+    await first
+    expect(crossrefAborts).toBe(0)
+    expect(crossrefCalls).toBe(1)
+    releaseCrossref?.()
+    const secondResult = await second
+    expect(secondResult.records.some((record) => record.source === 'crossref')).toBe(true)
+  })
+
   it('does not cache a 2xx body rejected by the source parser', async () => {
     let crossrefCalls = 0
     const fetcher = routed([

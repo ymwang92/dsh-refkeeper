@@ -1,4 +1,4 @@
-import { a as VerifyOutcome, c as ReasonCode, d as SourceRecord, f as VerificationReport, h as RegistryId, i as VerificationClaim, l as SOURCE_IDS, m as RegistryBaseUrls, n as LookupOptions, o as verifyCandidate, p as VerificationStatus, r as LookupResult, s as ConditionCheck, u as SourceId } from "./lookup-kamDa9zc.js";
+import { a as VerifyOutcome, c as ReasonCode, d as SourceRecord, f as VerificationReport, h as RegistryId, i as VerificationClaim, l as SOURCE_IDS, m as RegistryBaseUrls, n as LookupOptions, o as verifyCandidate, p as VerificationStatus, r as LookupResult, s as ConditionCheck, u as SourceId } from "./lookup-B0sylvql.js";
 import { a as RefAuthor, c as StoredReference, i as REF_TYPES, l as StoredVerificationStatus, n as makeCiteKey, o as RefType, r as QuarantineState, s as StoreState, t as CitekeyStrategy } from "./citekey-C5Sct4QO.js";
 /** Optional contact and endpoint overrides for public registry URL construction. */
 export interface ContactOptions {

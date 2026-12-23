@@ -1,5 +1,5 @@
 import { homedir } from 'node:os'
-import { resolve } from 'node:path'
+import { join, resolve } from 'node:path'
 import { McpServer } from '@modelcontextprotocol/server'
 import packageJson from '../../package.json'
 import { z } from 'zod'
@@ -14,6 +14,7 @@ import { loadQuarantine, loadStore } from '../store/io.ts'
 import type { StoredReference } from '../store/types.ts'
 import { verifyCandidate } from '../verify/lookup.ts'
 import type { LookupOptions } from '../verify/lookup.ts'
+import { PersistentLookupCache } from '../verify/persistent-cache.ts'
 
 export function containerTitleForRegistryRecord(container: string | undefined, publisher: string | undefined): string | undefined {
   if (!container) return undefined
@@ -244,6 +245,12 @@ export function createRefkeeperMcpServer(options: RefkeeperMcpOptions = {}): Mcp
   const libraryDir = options.libraryDir === undefined
     ? resolveLibraryDirectory()
     : resolve(options.libraryDir)
+  const serverLookupOptions: Omit<LookupOptions, 'privateMode'> = {
+    ...options.lookupOptions,
+    cache: options.lookupOptions?.cache ?? new PersistentLookupCache(
+      join(libraryDir, 'refs', 'cache', 'registry-lookups.json'),
+    ),
+  }
   const server = new McpServer({ name: 'dsh-refkeeper', version: packageJson.version })
 
   server.registerTool('ref_extract', {
@@ -266,7 +273,7 @@ export function createRefkeeperMcpServer(options: RefkeeperMcpOptions = {}): Mcp
     if (!hasIdentity) throw new Error('Provide a title or identifier to verify.')
     const effectivePrivateMode = privateMode || requestPrivateMode === true
     const result = await verifyCandidate(claim, {
-      ...options.lookupOptions,
+      ...serverLookupOptions,
       privateMode: effectivePrivateMode,
     })
     return textResult({ ...result, privateMode: effectivePrivateMode })
@@ -403,7 +410,7 @@ export function createRefkeeperMcpServer(options: RefkeeperMcpOptions = {}): Mcp
       let outcome
       try {
         outcome = await (options.verifier ?? verifyCandidate)(claim, {
-          ...options.lookupOptions,
+          ...serverLookupOptions,
           privateMode: false,
         })
       } catch (error) {

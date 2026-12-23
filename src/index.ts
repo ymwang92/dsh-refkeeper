@@ -7,7 +7,7 @@ import { CommandDefinitionId } from '@deepseek-ai/dsh-commands'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import type { Candidate, ModelCandidateInput } from './core/candidates.ts'
 import { candidateFromModel, mergeCandidates, rankCandidates, sanitizeEvidence } from './core/candidates.ts'
 import { describeScope, parseScope } from './core/scope.ts'
@@ -26,15 +26,23 @@ import { exportLibrary, isStoreSubcommand, readRegistrySettings, runStoreCommand
 import type { DirectoryPickerControllerLike, HostFsLike, StoreCommandDeps } from './host/store-command.ts'
 import { LookupCache, verifyCandidate } from './verify/lookup.ts'
 import type { VerificationClaim } from './verify/lookup.ts'
+import { PersistentLookupCache } from './verify/persistent-cache.ts'
 
-/** Package identity used by diagnostics and the client registrant label. */
-export /**
- * One cache for the whole process.
- *
- * Per-call caches would die with the call and never dedupe the repeats that
- * actually matter (the same DOI re-verified while editing a paragraph).
- */
-const verifyCache = new LookupCache()
+/** Process-local fallback for calls that do not expose a workspace path. */
+export const verifyCache = new LookupCache()
+
+const verifyCachesByWorkspace = new Map<string, PersistentLookupCache>()
+
+function lookupCacheForWorkspace(workspace: string): LookupCache {
+  if (workspace.trim() === '') return verifyCache
+  const root = resolve(workspace)
+  let cache = verifyCachesByWorkspace.get(root)
+  if (cache === undefined) {
+    cache = new PersistentLookupCache(join(root, 'refs', 'cache', 'registry-lookups.json'))
+    verifyCachesByWorkspace.set(root, cache)
+  }
+  return cache
+}
 
 /**
  * Human label for the scope flags on a `/refs capture …` line, reused for the
@@ -408,7 +416,7 @@ export const refVerifyTool = defineTool({
         pmcid: args.pmcid,
       },
       {
-        cache: verifyCache,
+        cache: lookupCacheForWorkspace(cwd),
         mailto: config.settings.mailto,
         registryBaseUrls: config.settings.registryBaseUrls,
         privateMode: config.settings.privateMode,
@@ -507,10 +515,11 @@ async function storeDeps(cwd: string, signal?: AbortSignal): Promise<StoreComman
   const config = cwd === '' ? normalizeRegistrySettings({}) : await readRegistrySettings(cwd)
   const privateMode = config.settings.privateMode
   const verificationOptions = {
-    cache: verifyCache,
+    cache: lookupCacheForWorkspace(cwd),
     mailto: config.settings.mailto,
     registryBaseUrls: config.settings.registryBaseUrls,
     privateMode,
+    ...(signal === undefined ? {} : { signal }),
   }
   return {
     workspace: cwd,
@@ -1020,10 +1029,11 @@ function mount(ctx: Context) {
               const cwd = workspaceOf(session)
               const registryConfig = cwd === '' ? normalizeRegistrySettings({}) : await readRegistrySettings(cwd)
               const verificationOptions = {
-                cache: verifyCache,
+                cache: lookupCacheForWorkspace(cwd),
                 mailto: registryConfig.settings.mailto,
                 registryBaseUrls: registryConfig.settings.registryBaseUrls,
                 privateMode: registryConfig.settings.privateMode,
+                signal: invocation.signal,
               }
               if (raw === 'verify' || raw.startsWith('verify ') || raw.startsWith('verify\t')) {
                 return await runVerifyCommand(raw.slice('verify'.length), {
@@ -1052,6 +1062,7 @@ function mount(ctx: Context) {
                   turnStarts: outlineTurnStarts,
                   save: async (candidates, context) => {
                     const summary = await saveCaptured(candidates, {
+                      signal: invocation.signal,
                       resolveIdentifier: async (candidate) => {
                         if (registryConfig.settings.privateMode) return undefined
                         const outcome = await verifyCandidate(
@@ -1072,7 +1083,7 @@ function mount(ctx: Context) {
                         return matched ?? outcome.records.find((record) => record.title.trim() !== '')
                       },
                       save: async (payload) => {
-                        const stored = await saveFromPayload(payload, await storeDeps(cwd))
+                        const stored = await saveFromPayload(payload, await storeDeps(cwd, invocation.signal))
                         return {
                           kind: stored.kind,
                           quarantined: stored.quarantined,

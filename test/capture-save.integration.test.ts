@@ -139,6 +139,79 @@ describe('capture-save integration', () => {
     expect(ris).toContain(title)
   })
 
+  it('resolves at most three candidates concurrently but saves in capture order', async () => {
+    const candidates = Array.from({ length: 5 }, (_, index): Candidate => {
+      const candidateDoi = `10.1000/capture-${index}`
+      return {
+        ...identifierOnly,
+        key: `doi:${candidateDoi}`,
+        doi: candidateDoi,
+        title: `Capture candidate ${index}`,
+      }
+    })
+    let activeLookups = 0
+    let maxActiveLookups = 0
+    let activeSaves = 0
+    let maxActiveSaves = 0
+    const saveOrder: string[] = []
+
+    const summary = await saveCaptured(candidates, {
+      resolveIdentifier: async (candidate) => {
+        activeLookups += 1
+        maxActiveLookups = Math.max(maxActiveLookups, activeLookups)
+        try {
+          if (candidate.doi.endsWith('capture-0')) {
+            await new Promise((resolve) => setTimeout(resolve, 15))
+            throw new Error('candidate lookup timed out')
+          }
+          await new Promise((resolve) => setTimeout(resolve, 2))
+          return undefined
+        } finally {
+          activeLookups -= 1
+        }
+      },
+      save: async (payload) => {
+        const savedTitle = (payload as { title: string }).title
+        activeSaves += 1
+        maxActiveSaves = Math.max(maxActiveSaves, activeSaves)
+        await new Promise((resolve) => setTimeout(resolve, 1))
+        saveOrder.push(savedTitle)
+        activeSaves -= 1
+        return { kind: 'success' }
+      },
+    })
+
+    expect(maxActiveLookups).toBe(3)
+    expect(maxActiveSaves).toBe(1)
+    expect(saveOrder).toEqual(candidates.map((candidate) => candidate.title))
+    expect(summary).toMatchObject({ saved: 5, failed: 0 })
+  })
+
+  it('does not start later saves after the capture signal is aborted', async () => {
+    const candidates = Array.from({ length: 3 }, (_, index): Candidate => ({
+      ...identifierOnly,
+      key: `doi:10.1000/cancel-${index}`,
+      doi: `10.1000/cancel-${index}`,
+      title: `Cancellation candidate ${index}`,
+    }))
+    const controller = new AbortController()
+    let saveCalls = 0
+
+    const summary = await saveCaptured(candidates, {
+      signal: controller.signal,
+      resolveIdentifier: async () => undefined,
+      save: async () => {
+        saveCalls += 1
+        controller.abort()
+        return { kind: 'success' }
+      },
+    })
+
+    expect(saveCalls).toBe(1)
+    expect(summary).toMatchObject({ saved: 1, quarantined: 0, skipped: 0, failed: 0 })
+    expect(summary.entries).toHaveLength(1)
+  })
+
   it('hydrates a bare arXiv id, verifies it, stores it, and exports BibTeX and RIS', async () => {
     workspace = await mkdtemp(join(tmpdir(), 'refkeeper-capture-save-arxiv-'))
     const cache = new LookupCache()

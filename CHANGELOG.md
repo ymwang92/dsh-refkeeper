@@ -13,12 +13,13 @@
 - Localized the capture-scope label in the panel without changing the stored scope or host protocol.
 - Added a dependency-free generator and bilingual outputs for the five manuscript formats plus Zotero CSL; the generator asserts structural export bytes are unchanged when `citationText` is supplied.
 - Added a reproducible live stdio MCP demo, bilingual issue templates, and a public roadmap; linked the examples, demo, and roadmap from both READMEs and updated the registry entry description.
+- Added a workspace-isolated persistent cache for successful registry responses (10-minute TTL, 512-entry cap), bounded capture lookups to three workers, and coalesced identical in-flight registry URLs.
 - Added a GitHub issue-template configuration and bilingual BibTeX/RIS examples; generated structured outputs are checked byte-for-byte with and without citation text.
 - Refreshed the English and Chinese panel, panel-detail, and composer screenshots to reflect the citation-order manuscript field, localized scope labels, and current editing fields.
 
 ### Tests
 
-- `npx vitest run --maxWorkers=1`: 56 files / 726 tests passed.
+- `npx vitest run --maxWorkers=1`: 58 files / 735 tests passed.
 
 ## 未发布
 
@@ -35,10 +36,11 @@
 - 增加真实 stdio MCP 演示、中英双语 issue 模板与公开路线图；在双语 README 中加入示例、演示和路线图链接，并更新注册表条目说明。
 - 增加 GitHub issue 模板配置与中英双语 BibTeX/RIS 示例；生成器会逐字节校验提供或不提供引用正文时结构化导出保持一致。
 - 刷新中英文 panel、panel-detail 和 composer 截图，以反映引用排序正文框、scope 标签本地化与当前编辑字段。
+- 为成功的注册表响应增加按工作区隔离的持久缓存（10 分钟有效期、最多 512 条）；捕获查询限制为三个并发工作线程，并合并相同 URL 的进行中请求。
 
 ### 测试
 
-- `npx vitest run --maxWorkers=1`：56 个文件 / 726 项测试通过。
+- `npx vitest run --maxWorkers=1`：58 个文件 / 735 项测试通过。
 
 ## 0.2.2 — 2026-12-18
 

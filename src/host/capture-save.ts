@@ -23,7 +23,11 @@ export interface CaptureSaveDeps {
   /** Use the normal verify-then-store path; do not bypass verification. */
   readonly save: (payload: unknown) => Promise<CaptureSaveResult>
   readonly now?: (() => string) | undefined
+  /** Stop scheduling new registry lookups when the Host invocation is canceled. */
+  readonly signal?: AbortSignal | undefined
 }
+
+export const CAPTURE_LOOKUP_CONCURRENCY = 3
 
 function withRegistryMetadata(candidate: Candidate, record: SourceRecord): Candidate {
   return {
@@ -87,6 +91,40 @@ function authorPayload(author: string): { family: string; given?: string } | { l
   return { family: (family ?? '').trim(), given: given.join(',').trim() }
 }
 
+function hasLookupIdentifier(candidate: Candidate): boolean {
+  return candidate.doi !== '' ||
+    candidate.arxivId !== '' ||
+    (candidate.pmid !== undefined && candidate.pmid !== '') ||
+    (candidate.pmcid !== undefined && candidate.pmcid !== '') ||
+    candidate.isbn !== '' ||
+    candidate.reportNumber !== ''
+}
+
+async function resolveCapturedCandidates(
+  candidates: readonly Candidate[],
+  deps: CaptureSaveDeps,
+): Promise<Array<SourceRecord | undefined>> {
+  const resolved: Array<SourceRecord | undefined> = new Array(candidates.length)
+  let nextIndex = 0
+  const worker = async (): Promise<void> => {
+    while (deps.signal?.aborted !== true) {
+      const index = nextIndex
+      nextIndex += 1
+      const candidate = candidates[index]
+      if (candidate === undefined) return
+      if (!hasLookupIdentifier(candidate)) continue
+      try {
+        resolved[index] = await deps.resolveIdentifier(candidate)
+      } catch {
+        // A failed lookup must not invent metadata or block other candidates.
+      }
+    }
+  }
+  const workerCount = Math.min(CAPTURE_LOOKUP_CONCURRENCY, candidates.length)
+  await Promise.all(Array.from({ length: workerCount }, worker))
+  return resolved
+}
+
 /** Resolve bare identifiers before the standard verified-save path is called. */
 export async function saveCaptured(
   candidates: readonly Candidate[],
@@ -97,30 +135,16 @@ export async function saveCaptured(
   let skipped = 0
   let failed = 0
   const entries: BatchEntry[] = []
+  const resolved = await resolveCapturedCandidates(candidates, deps)
 
-  for (const original of candidates) {
+  for (const [index, original] of candidates.entries()) {
+    if (deps.signal?.aborted === true) break
     let candidate = original
-    let registry: SourceRecord | undefined
-    // Any candidate with a supported lookup identifier gets one resolver pass,
-    // including candidates that already carry a title. The capture panel needs
-    // the registry fields for its detail form, not only the verification result.
-    if (
-      candidate.doi !== '' ||
-      candidate.arxivId !== '' ||
-      (candidate.pmid !== undefined && candidate.pmid !== '') ||
-      (candidate.pmcid !== undefined && candidate.pmcid !== '') ||
-      candidate.isbn !== '' ||
-      candidate.reportNumber !== ''
-    ) {
-      try {
-        const record = await deps.resolveIdentifier(candidate)
-        if (record !== undefined) {
-          registry = record
-          candidate = withRegistryMetadata(candidate, record)
-        }
-      } catch {
-        // A failed lookup must not invent metadata or block other candidates.
-      }
+    const registry = resolved[index]
+    // Resolution ran with bounded concurrency above; apply its result only while
+    // walking candidates in capture order, then keep all storage writes serial.
+    if (registry !== undefined) {
+      candidate = withRegistryMetadata(candidate, registry)
     }
 
     const identity = {
