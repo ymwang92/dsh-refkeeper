@@ -5,7 +5,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "--package=dsh-refkeeper@0.2.2",
+        "--package=dsh-refkeeper@0.2.3",
         "refkeeper-mcp"
       ]
     }

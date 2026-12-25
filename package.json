@@ -1,6 +1,6 @@
 {
   "name": "dsh-refkeeper",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Verify and export the references your AI conversation already cited: BibTeX/RIS with evidence-anchored annotations.",
   "author": "dsh-refkeeper contributors",
   "repository": {
@@ -65,7 +65,11 @@
     "docs/images/composer-en.png",
     "docs/images/composer.png",
     "docs/images/panel-detail.png",
-    "docs/images/panel-detail-en.png"
+    "docs/images/panel-detail-en.png",
+    "docs/examples",
+    "docs/demo.md",
+    "ROADMAP.md",
+    "CHANGELOG.md"
   ],
   "scripts": {
     "build": "tsdown && node scripts/build-client.mjs",
