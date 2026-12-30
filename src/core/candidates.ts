@@ -15,10 +15,12 @@ import type { CitationHit, ItemType } from './citations.ts'
 import { extractCitations } from './citations.ts'
 import type { IdentifierHit } from './identifiers.ts'
 import { extractIdentifiers, normalizeArxiv, normalizeDoi, normalizeIsbn } from './identifiers.ts'
+import type { BibliographicRecord, ParsedRecordBlock } from './record-formats.ts'
+import { parseRecordFormats } from './record-formats.ts'
 import { collapseSpace, titleKey } from './text.ts'
 
 /** Where a candidate's fields came from. Higher priority wins on merge. */
-export type CandidateOrigin = 'identifier' | 'citation' | 'model'
+export type CandidateOrigin = 'identifier' | 'citation' | 'record' | 'model'
 
 /** Which channel a text slice came from; tool output is read more narrowly. */
 export type SourceRole = 'user' | 'assistant' | 'tool'
@@ -55,6 +57,10 @@ export interface Candidate {
   readonly volume: string
   readonly issue: string
   readonly pages: string
+  /** Source-language variants retained for later matching, not exported yet. */
+  readonly alternateTitles?: readonly string[] | undefined
+  readonly alternateContainers?: readonly string[] | undefined
+  readonly alternateAuthors?: readonly string[] | undefined
   /** 0..1 — extraction confidence, not verification status. */
   readonly confidence: number
   /** True when a model round-trip is needed to make this record useful. */
@@ -65,6 +71,7 @@ export interface Candidate {
 
 const ORIGIN_PRIORITY: Readonly<Record<CandidateOrigin, number>> = {
   model: 3,
+  record: 2.5,
   citation: 2,
   identifier: 1,
 }
@@ -221,8 +228,43 @@ export function candidateFromCitation(hit: CitationHit, seq: number, identifiers
   return { ...filled, key: dedupeKey(filled) }
 }
 
+/** Structured bibliography record (Pass 0), before prose citation fallbacks. */
+function candidateFromRecord(record: BibliographicRecord, seq: number): Candidate {
+  const base = emptyCandidate(record.type, 'record', 0.88)
+  const filled: Candidate = {
+    ...base,
+    doi: normalizeDoi(record.doi),
+    url: record.url,
+    title: record.title,
+    authors: record.authors,
+    year: record.year,
+    container: record.container,
+    volume: record.volume,
+    issue: record.issue,
+    pages: record.pages,
+    evidence: [seq],
+    needsModelEnrichment: record.authors.length === 0 || record.container === '',
+    ...(record.alternateTitles === undefined ? {} : { alternateTitles: record.alternateTitles }),
+    ...(record.alternateContainers === undefined ? {} : { alternateContainers: record.alternateContainers }),
+    ...(record.alternateAuthors === undefined ? {} : { alternateAuthors: record.alternateAuthors }),
+  }
+  return { ...filled, key: dedupeKey(filled) }
+}
+
 function nonEmpty(value: string, fallback: string): string {
   return value !== '' ? value : fallback
+}
+
+function mergeAliases(
+  left: readonly string[] | undefined,
+  right: readonly string[] | undefined,
+  primary: readonly string[],
+): readonly string[] | undefined {
+  const primaryKeys = new Set(primary.map((value) => value.toLowerCase()))
+  const values = [...new Set([...(left ?? []), ...(right ?? [])]
+    .map((value) => collapseSpace(value))
+    .filter((value) => value !== '' && !primaryKeys.has(value.toLowerCase())))]
+  return values.length === 0 ? undefined : values
 }
 
 /** Structured fields a model supplies for Pass 3 (everything but the identity). */
@@ -312,6 +354,17 @@ export function mergeCandidates(current: Candidate, incoming: Candidate): Candid
     return incomingWins && theirs !== undefined && theirs !== '' ? theirs : mine
   }
 
+  const title = pick(current.title, incoming.title)
+  const container = pick(current.container, incoming.container)
+  const authors = incomingWins && incoming.authors.length > 0
+    ? incoming.authors
+    : current.authors.length > 0
+      ? current.authors
+      : incoming.authors
+  const alternateTitles = mergeAliases(current.alternateTitles, incoming.alternateTitles, title === '' ? [] : [title])
+  const alternateContainers = mergeAliases(current.alternateContainers, incoming.alternateContainers, container === '' ? [] : [container])
+  const alternateAuthors = mergeAliases(current.alternateAuthors, incoming.alternateAuthors, authors)
+
   const merged: Candidate = {
     key: current.key,
     type: incomingWins ? incoming.type : current.type,
@@ -326,24 +379,22 @@ export function mergeCandidates(current: Candidate, incoming: Candidate): Candid
     openlibraryId: pickOptional(current.openlibraryId, incoming.openlibraryId),
     reportNumber: pick(current.reportNumber, incoming.reportNumber),
     url: pick(current.url, incoming.url),
-    title: pick(current.title, incoming.title),
+    title,
     // An outranking origin replaces the author list outright: appending the
     // regex-split fragments ("Zhang", "S.") to a model-supplied list corrupts
     // every downstream "first author" comparison.
-    authors:
-      incomingWins && incoming.authors.length > 0
-        ? incoming.authors
-        : current.authors.length > 0
-          ? current.authors
-          : incoming.authors,
+    authors,
     year: incomingWins && incoming.year !== undefined ? incoming.year : firstNonNull(current.year, incoming.year) ?? incoming.year,
-    container: pick(current.container, incoming.container),
+    container,
     volume: pick(current.volume, incoming.volume),
     issue: pick(current.issue, incoming.issue),
     pages: pick(current.pages, incoming.pages),
     confidence: Math.max(current.confidence, incoming.confidence),
     needsModelEnrichment: false,
     evidence: [...new Set([...current.evidence, ...incoming.evidence])].sort((a, b) => a - b),
+    ...(alternateTitles === undefined ? {} : { alternateTitles }),
+    ...(alternateContainers === undefined ? {} : { alternateContainers }),
+    ...(alternateAuthors === undefined ? {} : { alternateAuthors }),
   }
   return {
     ...merged,
@@ -454,15 +505,22 @@ export function extractCandidates(
       continue
     }
 
-    const citations = extractCitations(source.text)
+    const recordBlocks = parseRecordFormats(source.text)
+    const textWithoutRecordBlocks = maskRecordBlocks(source.text, recordBlocks)
+    const visibleIdentifiers = extractIdentifiers(textWithoutRecordBlocks)
+    for (const block of recordBlocks) {
+      if (block.record !== undefined) absorb(candidateFromRecord(block.record, source.seq))
+    }
+
+    const citations = extractCitations(textWithoutRecordBlocks)
     const consumed = new Set<IdentifierHit>()
     for (const citation of citations) {
-      const inLine = identifiers.filter((identifier) => citation.raw.includes(identifier.raw))
+      const inLine = visibleIdentifiers.filter((identifier) => citation.raw.includes(identifier.raw))
       for (const identifier of inLine) consumed.add(identifier)
       absorb(candidateFromCitation(citation, source.seq, inLine))
     }
 
-    for (const identifier of identifiers) {
+    for (const identifier of visibleIdentifiers) {
       if (consumed.has(identifier)) continue
       // Bare URLs are leads, not references: only a DOI/arXiv/ISBN/report
       // number is strong enough to create a candidate on its own.
@@ -473,4 +531,17 @@ export function extractCandidates(
   }
 
   return rankCandidates([...byKey.values()])
+}
+
+function maskRecordBlocks(text: string, blocks: readonly ParsedRecordBlock[]): string {
+  if (blocks.length === 0) return text
+  // Parser offsets are JavaScript UTF-16 string offsets; split('') keeps the
+  // same indexing even when the block contains supplementary Unicode glyphs.
+  const characters = text.split('')
+  for (const block of blocks) {
+    for (let index = block.start; index < block.end; index += 1) {
+      if (characters[index] !== '\r' && characters[index] !== '\n') characters[index] = ' '
+    }
+  }
+  return characters.join('')
 }

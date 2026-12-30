@@ -185,7 +185,7 @@ export declare function parseBibtexBlocks(text: string): CitationHit[];
 export declare function parseBibtexBlock(block: string, macros?: ReadonlyMap<string, string>): CitationHit | undefined;
 export declare function extractCitations(text: string): CitationHit[];
 /** Where a candidate's fields came from. Higher priority wins on merge. */
-export type CandidateOrigin = 'identifier' | 'citation' | 'model';
+export type CandidateOrigin = 'identifier' | 'citation' | 'record' | 'model';
 /** Which channel a text slice came from; tool output is read more narrowly. */
 export type SourceRole = 'user' | 'assistant' | 'tool';
 /** One text-bearing slice of the conversation. */
@@ -219,6 +219,10 @@ export interface Candidate {
   readonly volume: string;
   readonly issue: string;
   readonly pages: string;
+  /** Source-language variants retained for later matching, not exported yet. */
+  readonly alternateTitles?: readonly string[] | undefined;
+  readonly alternateContainers?: readonly string[] | undefined;
+  readonly alternateAuthors?: readonly string[] | undefined;
   /** 0..1 — extraction confidence, not verification status. */
   readonly confidence: number;
   /** True when a model round-trip is needed to make this record useful. */

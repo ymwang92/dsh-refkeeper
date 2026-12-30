@@ -82,6 +82,45 @@ describe('runRefsCommand capture', () => {
     expect(result.text).toContain('read via sessionQuery')
   })
 
+  it('renders a structured bibliography record from the real capture preview path', async () => {
+    const recordQuery: SessionQueryLike = {
+      async listEvents() {
+        return RECORDS
+      },
+      async readEvent(request) {
+        return {
+          events: [
+            {
+              seq: 9,
+              type: 'user/message',
+              data: {
+                content: [{
+                  type: 'text',
+                  text: [
+                    '%0 Journal Article',
+                    '%A Zhang, San',
+                    '%T A Host Structured Bibliography Record',
+                    '%J Journal of Structured Records',
+                    '%D 2020',
+                    '%R 10.1234/host-bibliography',
+                  ].join('\n'),
+                }],
+              },
+            },
+          ].filter((event) => event.seq <= request.seq),
+        }
+      },
+    }
+
+    const result = await runRefsCommand('capture --scope=turn', SESSION, { query: recordQuery, sdkVersion: 'x' })
+    expect(result.kind).toBe('success')
+    expect(result.text).toContain('candidates: 1')
+    expect(result.text).toContain('A Host Structured Bibliography Record')
+    expect(result.text).toContain('Zhang, San (2020) · Journal of Structured Records')
+    expect(result.text).toContain('doi:10.1234/host-bibliography')
+    expect(result.text).toContain('origins record')
+  })
+
   it('reports an invalid scope as an error with usage', async () => {
     const result = await runRefsCommand('capture --scope=everything', SESSION, { query: QUERY, sdkVersion: 'x' })
     expect(result.kind).toBe('error')

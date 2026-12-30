@@ -118,6 +118,32 @@ describe('stdio MCP server', () => {
       expect(text).toBeTypeOf('string')
       expect(text).toContain('10.1234/mcp-smoke')
 
+      const structuredExtraction = await request(9, 'tools/call', {
+        name: 'ref_extract',
+        arguments: {
+          text: [
+            'Title-题名：MCP 中文题录真实入口测试',
+            'Author-作者：王, 明',
+            'Year-年：2024',
+            'Source-刊名：MCP Structured Records Journal',
+            'DOI：10.1234/mcp-cnki-record',
+          ].join('\n'),
+        },
+      })
+      const structuredText = (structuredExtraction.result as { readonly content?: readonly { readonly text?: string }[] }).content?.[0]?.text
+      expect(structuredText).toBeTypeOf('string')
+      const structuredPayload = JSON.parse(structuredText ?? '{}') as {
+        readonly candidates?: readonly Record<string, unknown>[]
+      }
+      expect(structuredPayload.candidates).toHaveLength(1)
+      expect(structuredPayload.candidates?.[0]).toMatchObject({
+        title: 'MCP 中文题录真实入口测试',
+        authors: ['王, 明'],
+        year: 2024,
+        container: 'MCP Structured Records Journal',
+        doi: '10.1234/mcp-cnki-record',
+      })
+
       const verified = await request(4, 'tools/call', {
         name: 'ref_verify',
         arguments: { title: 'Private mode smoke', privateMode: false },
