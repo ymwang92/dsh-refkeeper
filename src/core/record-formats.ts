@@ -54,6 +54,12 @@ type RecordField =
   | 'keywords'
   | 'abstract'
 
+const SINGLE_VALUE_FIELDS = new Set<RecordField>([
+  'type', 'authors', 'alternateAuthors', 'container', 'alternateContainer',
+  'year', 'yearVolumeIssue', 'volume', 'issue', 'pages', 'startPage', 'endPage',
+  'doi', 'url', 'publisher', 'place',
+])
+
 type RecordKind = 'endnote' | 'refworks' | 'field'
 
 interface Line {
@@ -178,6 +184,17 @@ function fieldLine(line: string): { readonly field: RecordField; readonly value:
   const field = fieldForLabel(match[1] ?? '')
   if (field === undefined) return undefined
   return { field, value: match[2] ?? '' }
+}
+
+function hasLabelSyntax(line: string): boolean {
+  return /^\s*[^:：]{1,80}\s*[:：]/u.test(line)
+}
+
+function fieldBlockHasTitleAndIdentifier(block: MutableBlock): boolean {
+  const hasTitle = all(block.fields.title).length > 0
+  const yearVolumeIssue = parseYearVolumeIssue(first(block.fields.yearVolumeIssue) ?? '')
+  const hasYear = all(block.fields.year).some((value) => parseYear(value) !== undefined) || yearVolumeIssue.year !== undefined
+  return hasTitle && (hasYear || doiValue(block.fields.doi) !== '')
 }
 
 function appendField(block: MutableBlock, field: RecordField, rawValue: string, end: number): void {
@@ -420,6 +437,18 @@ export function parseRecordFormats(text: string): ParsedRecordBlock[] {
 
     const parsedField = fieldLine(raw)
     if (parsedField !== undefined) {
+      if (
+        current?.kind === 'field' &&
+        SINGLE_VALUE_FIELDS.has(parsedField.field) &&
+        all(current.fields[parsedField.field]).length > 0 &&
+        fieldBlockHasTitleAndIdentifier(current)
+      ) {
+        // Once a field record is complete, a repeated scalar field starts the
+        // next record. Repeated authors before year/DOI remain in one record.
+        flush()
+        pendingFields = [{ ...parsedField, start: line.start, end: line.end }]
+        continue
+      }
       if (current?.kind === 'field' && parsedField.field === 'title' && all(current.fields.title).length > 0) flush()
       if (current !== undefined && current.kind !== 'field') flush()
       if (current === undefined && (parsedField.field === 'title' || parsedField.field === 'alternateTitle')) {
@@ -429,6 +458,21 @@ export function parseRecordFormats(text: string): ParsedRecordBlock[] {
       }
       if (current?.kind === 'field') appendField(current, parsedField.field, parsedField.value, line.end)
       else pendingFields.push({ ...parsedField, start: line.start, end: line.end })
+      continue
+    }
+
+    if (current?.kind === 'field') {
+      // Unknown labels and folded lines belong to the recognized field block;
+      // keeping the span intact prevents later mapped fields from being lost.
+      current.end = line.end
+      continue
+    }
+    if (current === undefined && pendingFields.length > 0) {
+      // Pending pre-title fields remain associated until a blank or title line.
+      continue
+    }
+    if (current === undefined && hasLabelSyntax(raw)) {
+      // Keep pre-title mapped fields buffered across unknown labels.
       continue
     }
 

@@ -506,7 +506,10 @@ export function extractCandidates(
     }
 
     const recordBlocks = parseRecordFormats(source.text)
-    const textWithoutRecordBlocks = maskRecordBlocks(source.text, recordBlocks)
+    // Invalid structured blocks may still contain identifiers that the
+    // long-standing unstructured extractor must be allowed to see.
+    const validRecordBlocks = recordBlocks.filter((block) => block.record !== undefined)
+    const textWithoutRecordBlocks = maskRecordBlocks(source.text, validRecordBlocks)
     const visibleIdentifiers = extractIdentifiers(textWithoutRecordBlocks)
     for (const block of recordBlocks) {
       if (block.record !== undefined) absorb(candidateFromRecord(block.record, source.seq))

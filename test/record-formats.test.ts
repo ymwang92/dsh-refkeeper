@@ -254,4 +254,148 @@ describe('parseRecordFormats', () => {
     })
     expect(ordinary[0]).not.toHaveProperty('alternateTitles')
   })
+
+  it('ignores unmapped field labels without dropping mapped fields before or after the title', () => {
+    const text = [
+      'Title-题名: 一个带未知字段的中文题录记录样例',
+      'Author-作者: 王五',
+      'Source-刊名: 中文信息学报',
+      'Fund-基金: 自然科学基金',
+      'Album-专辑: 特刊',
+      'Year-年: 2024',
+      'Volume-卷: 47',
+      'Period-期: 3',
+      'Page-页码: 45-67',
+      'DOI-DOI: 10.1234/cnki.extra',
+    ].join('\n')
+    const blocks = parseRecordFormats(text)
+    expect(blocks).toHaveLength(1)
+    expect(blocks[0]?.record).toMatchObject({
+      title: '一个带未知字段的中文题录记录样例',
+      authors: ['王五'],
+      container: '中文信息学报',
+      year: 2024,
+      volume: '47',
+      issue: '3',
+      pages: '45-67',
+      doi: '10.1234/cnki.extra',
+    })
+
+    const preTitle = parseRecordFormats([
+      'Author-作者: 王五',
+      'Fund-基金: 自然科学基金',
+      '无标签续行也不清空待归并字段',
+      'Title-题名: 未知字段前置的中文题录记录样例',
+      'Year-年: 2024',
+    ].join('\n'))
+    expect(preTitle).toHaveLength(1)
+    expect(preTitle[0]?.record).toMatchObject({
+      title: '未知字段前置的中文题录记录样例',
+      authors: ['王五'],
+      year: 2024,
+    })
+  })
+
+  it('keeps unlabelled continuation lines inside a field record', () => {
+    const blocks = parseRecordFormats([
+      'Title-题名: 一个带折行摘要的中文文献标题',
+      'Author-作者: 王五',
+      '摘要: 第一行摘要内容',
+      '第二行没有字段标签的续行',
+      'Year-年: 2022',
+      'Source-刊名: 中文信息学报',
+      'DOI: 10.1234/cnki.folded',
+    ].join('\n'))
+    expect(blocks).toHaveLength(1)
+    expect(blocks[0]?.record).toMatchObject({
+      title: '一个带折行摘要的中文文献标题',
+      authors: ['王五'],
+      year: 2022,
+      container: '中文信息学报',
+      doi: '10.1234/cnki.folded',
+    })
+  })
+
+  it('does not mask identifiers from invalid recognized blocks', () => {
+    const candidates = extractCandidates([{
+      seq: 21,
+      role: 'user',
+      text: '%0 Journal Article\n%R 10.1234/inthewild\n',
+    }])
+    expect(candidates).toHaveLength(1)
+    expect(candidates[0]).toMatchObject({
+      title: '',
+      doi: '10.1234/inthewild',
+      origins: ['identifier'],
+      evidence: [21],
+    })
+  })
+
+  it('starts a new field record when a completed record repeats a single-value field', () => {
+    const blocks = parseRecordFormats([
+      'Title-题名: 第一条中文题录记录样例',
+      'Author-作者: 张三',
+      'Year-年: 2020',
+      'Author-作者: 李四',
+      'Title-题名: 第二条中文题录记录样例',
+      'Year-年: 2021',
+    ].join('\n'))
+    expect(blocks).toHaveLength(2)
+    expect(blocks[0]?.record).toMatchObject({
+      title: '第一条中文题录记录样例',
+      authors: ['张三'],
+      year: 2020,
+    })
+    expect(blocks[1]?.record).toMatchObject({
+      title: '第二条中文题录记录样例',
+      authors: ['李四'],
+      year: 2021,
+    })
+
+    // Multiple author rows before the record has year/DOI remain one record.
+    const multiAuthor = parseRecordFormats([
+      'Title-题名: 单条记录多作者合并样例',
+      'Author-作者: 张三',
+      'Author-作者: 李四',
+      'Year-年: 2020',
+    ].join('\n'))
+    expect(multiAuthor).toHaveLength(1)
+    expect(multiAuthor[0]?.record).toMatchObject({
+      title: '单条记录多作者合并样例',
+      authors: ['张三', '李四'],
+      year: 2020,
+    })
+  })
+
+  it('ignores an unknown EndNote tag without dropping the record', () => {
+    const blocks = parseRecordFormats([
+      '%0 Journal Article',
+      '%A Zhang, San',
+      '%Z Unmapped EndNote field',
+      '%T A Record with an Unknown EndNote Tag',
+      '%D 2020',
+    ].join('\n'))
+    expect(blocks).toHaveLength(1)
+    expect(blocks[0]?.record).toMatchObject({
+      title: 'A Record with an Unknown EndNote Tag',
+      authors: ['Zhang, San'],
+      year: 2020,
+    })
+  })
+
+  it('ignores an unknown RefWorks tag without dropping the record', () => {
+    const blocks = parseRecordFormats([
+      'RT Journal Article',
+      'A1 Zhang, San',
+      'XX Unmapped RefWorks field',
+      'T1 A Record with an Unknown RefWorks Tag',
+      'YR 2020',
+    ].join('\n'))
+    expect(blocks).toHaveLength(1)
+    expect(blocks[0]?.record).toMatchObject({
+      title: 'A Record with an Unknown RefWorks Tag',
+      authors: ['Zhang, San'],
+      year: 2020,
+    })
+  })
 })
