@@ -138,6 +138,101 @@ describe('MCP extraction and verified save', () => {
       expect(existsSync(libraryDir)).toBe(false)
     })
   })
+
+  it('reloads alias files on the same server for ref_verify and verifyFirst saves', async () => {
+    const libraryDir = mkdtempSync(join(tmpdir(), 'refkeeper-alias-reload-'))
+    const refsDir = join(libraryDir, 'refs')
+    mkdirSync(refsDir, { recursive: true })
+    const aliasesPath = join(refsDir, 'aliases.json')
+    const requested: string[] = []
+    const records = new Map([
+      ['Alias Research Title', { title: 'Alias Research Title', family: 'Zhang', given: 'San', year: 2024, doi: '10.1234/alias-reload' }],
+      ['Second Alias Research Title', { title: 'Second Alias Research Title', family: 'Li', given: 'Si', year: 2025, doi: '10.1234/alias-save-reload' }],
+    ])
+    const fetcher = async (input: string, _init: { signal?: AbortSignal }) => {
+      const url = new URL(input)
+      requested.push(input)
+      const title = url.hostname === 'api.crossref.org'
+        ? url.searchParams.get('query.bibliographic')
+        : url.hostname === 'api.openalex.org'
+          ? url.searchParams.get('search')
+          : undefined
+      const record = records.get(title ?? '')
+      if (url.hostname === 'api.crossref.org') {
+        const item = record === undefined ? [] : [{
+          DOI: record.doi,
+          title: [record.title],
+          author: [{ family: record.family, given: record.given }],
+          issued: { 'date-parts': [[record.year]] },
+          'container-title': ['Alias Journal'],
+          type: 'journal-article',
+          URL: `https://doi.org/${record.doi}`,
+        }]
+        return { ok: true, status: 200, body: JSON.stringify({ message: { items: item } }) }
+      }
+      if (url.hostname === 'api.openalex.org') {
+        const results = record === undefined ? [] : [{
+          id: `https://openalex.org/${record.doi}`,
+          title: record.title,
+          authorships: [{ author: { display_name: `${record.family}, ${record.given}` } }],
+          publication_year: record.year,
+          primary_location: { source: { display_name: 'Alias Journal' } },
+          doi: `https://doi.org/${record.doi}`,
+          type: 'article',
+        }]
+        return { ok: true, status: 200, body: JSON.stringify({ results }) }
+      }
+      if (url.hostname === 'export.arxiv.org') {
+        return { ok: true, status: 200, body: '<feed xmlns="http://www.w3.org/2005/Atom"></feed>' }
+      }
+      return { ok: false, status: 404, body: '{}' }
+    }
+
+    try {
+      await withTools({ libraryDir, lookupOptions: { fetcher } }, async (call) => {
+        expect(existsSync(aliasesPath)).toBe(false)
+        const initial = resultJson(await call('ref_verify', { title: '中文标题', authors: ['张三'], year: 2024 }))
+        const initialReport = initial.report as { status: string; passed?: number }
+        expect(initialReport).toMatchObject({ status: 'quarantined', passed: 0 })
+        expect(initial.records).toEqual([])
+
+        writeFileSync(aliasesPath, JSON.stringify({
+          version: 1,
+          titles: { '中文标题': 'Alias Research Title' },
+          authors: { '张三': 'Zhang, San' },
+        }), 'utf8')
+        const reloaded = resultJson(await call('ref_verify', { title: '中文标题', authors: ['张三'], year: 2024 }))
+        expect(reloaded.report).toMatchObject({ status: 'verified', passed: 3 })
+        expect(reloaded.records).not.toEqual([])
+        expect(requested.some((input) => {
+          const url = new URL(input)
+          return url.searchParams.get('query.bibliographic') === 'Alias Research Title'
+            || url.searchParams.get('search') === 'Alias Research Title'
+        })).toBe(true)
+
+        writeFileSync(aliasesPath, JSON.stringify({
+          version: 1,
+          titles: {
+            '中文标题': 'Alias Research Title',
+            '第二中文标题': 'Second Alias Research Title',
+          },
+          authors: { '张三': 'Zhang, San', '李四': 'Li, Si' },
+        }), 'utf8')
+        const saved = resultJson(await call('ref_library_save', {
+          title: '第二中文标题', authors: ['李四'], year: 2025, verifyFirst: true,
+        }))
+        expect(saved.saved).toBe(true)
+        expect(requested.some((input) => {
+          const url = new URL(input)
+          return url.searchParams.get('query.bibliographic') === 'Second Alias Research Title'
+            || url.searchParams.get('search') === 'Second Alias Research Title'
+        })).toBe(true)
+        expect((await loadStore(libraryDir)).state.references).toHaveLength(1)
+      })
+    } finally {
+      rmSync(libraryDir, { recursive: true, force: true })
+    }
+  })
 })
 
 describe('workspace-backed MCP reference library', () => {

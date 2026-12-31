@@ -260,9 +260,6 @@ export function createRefkeeperMcpServer(options: RefkeeperMcpOptions = {}): Mcp
       join(libraryDir, 'refs', 'cache', 'registry-lookups.json'),
     ),
   }
-  let aliasTablePromise: ReturnType<typeof loadAliasTable> | undefined
-  const aliasesForLibrary = (): ReturnType<typeof loadAliasTable> =>
-    (aliasTablePromise ??= loadAliasTable(libraryDir))
   const server = new McpServer({ name: 'dsh-refkeeper', version: packageJson.version })
 
   server.registerTool('ref_extract', {
@@ -284,7 +281,7 @@ export function createRefkeeperMcpServer(options: RefkeeperMcpOptions = {}): Mcp
       .some((value) => typeof value === 'string' && value.trim() !== '')
     if (!hasIdentity) throw new Error('Provide a title or identifier to verify.')
     const effectivePrivateMode = privateMode || requestPrivateMode === true
-    const aliases = serverLookupOptions.aliases ?? await aliasesForLibrary()
+    const aliases = serverLookupOptions.aliases ?? await loadAliasTable(libraryDir)
     const result = await verifyCandidate(claim, {
       ...serverLookupOptions,
       aliases,
@@ -425,7 +422,7 @@ export function createRefkeeperMcpServer(options: RefkeeperMcpOptions = {}): Mcp
       }
       let outcome
       try {
-        const aliases = serverLookupOptions.aliases ?? await aliasesForLibrary()
+        const aliases = serverLookupOptions.aliases ?? await loadAliasTable(libraryDir)
         outcome = await (options.verifier ?? verifyCandidate)(claim, {
           ...serverLookupOptions,
           aliases,

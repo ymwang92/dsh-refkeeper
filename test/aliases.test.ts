@@ -48,6 +48,21 @@ describe('workspace alias tables', () => {
     })
   })
 
+  it('keeps the documented author spellings and does not guess surname-first text without a comma', async () => {
+    await withTempDir(async (dir) => {
+      await writeAliasFile(dir, JSON.stringify({
+        version: 1,
+        authors: { '张伟': ['Zhang, Wei', 'Wei Zhang'] },
+      }))
+      const table = await loadAliasTable(dir)
+
+      expect(aliasValues(table, 'authors', '张伟')).toEqual(['Zhang, Wei', 'Wei Zhang'])
+      expect(aliasValues(table, 'authors', 'Zhang, Wei')).toEqual(['张伟'])
+      expect(aliasValues(table, 'authors', 'Wei Zhang')).toEqual(['张伟'])
+      expect(aliasValues(table, 'authors', 'Zhang Wei')).toEqual([])
+    })
+  })
+
   it.each([
     ['missing file', undefined],
     ['damaged JSON', '{ not-json'],
@@ -93,9 +108,32 @@ describe('workspace alias tables', () => {
     })
   })
 
-  it('uses an empty table for each required section with the wrong shape', async () => {
+  it.each(['titles', 'authors', 'containers'] as const)(
+    'treats missing %s as empty while loading the other sections',
+    async (missing) => {
+      await withTempDir(async (dir) => {
+        await writeAliasFile(dir, JSON.stringify({
+          version: 1,
+          ...(missing === 'titles' ? {} : { titles: { '中文题名': 'English title' } }),
+          ...(missing === 'authors' ? {} : { authors: { '张三': 'Zhang, San' } }),
+          ...(missing === 'containers' ? {} : { containers: { '中文期刊': 'Journal of Examples' } }),
+        }))
+        const table = await loadAliasTable(dir)
+
+        expect(aliasValues(table, 'titles', '中文题名')).toEqual(missing === 'titles' ? [] : ['English title'])
+        expect(aliasValues(table, 'authors', '张三')).toEqual(missing === 'authors' ? [] : ['Zhang, San'])
+        expect(aliasValues(table, 'containers', '中文期刊')).toEqual(missing === 'containers' ? [] : ['Journal of Examples'])
+      })
+    },
+  )
+
+  it.each([
+    ['titles', { version: 1, titles: [], authors: {}, containers: {} }],
+    ['authors', { version: 1, titles: {}, authors: 'not-an-object', containers: {} }],
+    ['containers', { version: 1, titles: {}, authors: {}, containers: ['not-an-object'] }],
+  ])('returns an empty table when present %s is not an object', async (_name, contents) => {
     await withTempDir(async (dir) => {
-      await writeAliasFile(dir, JSON.stringify({ version: 1, titles: {}, authors: {} }))
+      await writeAliasFile(dir, JSON.stringify(contents))
       expect(await loadAliasTable(dir)).toEqual(emptyAliasTable)
     })
   })

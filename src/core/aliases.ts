@@ -29,6 +29,11 @@ function isAliasSection(value: unknown): value is Record<string, unknown> {
   return isRecord(value)
 }
 
+function optionalAliasSection(raw: Record<string, unknown>, key: AliasKind): Record<string, unknown> | undefined {
+  if (!Object.prototype.hasOwnProperty.call(raw, key)) return {}
+  return isAliasSection(raw[key]) ? raw[key] : undefined
+}
+
 function addAlias(index: Map<string, Map<string, string>>, from: string, to: string): void {
   const fromKey = normalizedKey(from)
   const toKey = normalizedKey(to)
@@ -75,19 +80,16 @@ export async function loadAliasTable(dir: string): Promise<AliasTable> {
     return emptyAliasTable
   }
 
-  if (
-    !isRecord(parsed)
-    || parsed.version !== 1
-    || !isAliasSection(parsed.titles)
-    || !isAliasSection(parsed.authors)
-    || !isAliasSection(parsed.containers)
-  ) {
-    return emptyAliasTable
-  }
+  if (!isRecord(parsed) || parsed.version !== 1) return emptyAliasTable
+
+  const titles = optionalAliasSection(parsed, 'titles')
+  const authors = optionalAliasSection(parsed, 'authors')
+  const containers = optionalAliasSection(parsed, 'containers')
+  if (titles === undefined || authors === undefined || containers === undefined) return emptyAliasTable
 
   return {
-    titles: buildIndex(parsed.titles),
-    authors: buildIndex(parsed.authors),
-    containers: buildIndex(parsed.containers),
+    titles: buildIndex(titles),
+    authors: buildIndex(authors),
+    containers: buildIndex(containers),
   }
 }

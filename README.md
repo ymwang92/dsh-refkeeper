@@ -250,12 +250,12 @@ The optional, local `refs/aliases.json` file sits next to `refs/refs.json` in th
 {
   "version": 1,
   "titles": { "中文题名": "English title" },
-  "authors": { "张伟": ["Wei Zhang", "Zhang Wei"] },
+  "authors": { "张伟": ["Zhang, Wei", "Wei Zhang"] },
   "containers": { "中文期刊名": "Journal Name" }
 }
 ```
 
-Each section maps a spelling to one string or a list of spellings; mappings work in both directions. Lookup keys use Unicode NFKC, folded whitespace, and case-insensitive comparison. Title and first-author forms expand verification comparisons; when a primary title contains CJK characters, a known non-CJK title form can be used for registry lookup. The `containers` section is accepted for metadata aliases, while the three-condition verification verdict remains based on title, year, and first author. A missing, malformed, or unsupported-version file behaves as an empty map. No translation or conversation/session-history lookup occurs, and aliases do not change citation-text ordering or exports. Outside private mode, the selected lookup title (which may be an alias) is sent to public registries like any other verification query; private mode prevents registry requests.
+The `titles`, `authors`, and `containers` sections are independently optional; an omitted section acts as an empty map. If the root/version is invalid, or a present section is not an object, the whole file acts as empty; invalid entries are ignored. Each section maps a spelling to one string or a list of spellings; mappings work in both directions. Lookup keys use Unicode NFKC, folded whitespace, and case-insensitive comparison. Title and first-author forms expand verification comparisons; when a primary title contains CJK characters, a known non-CJK title form can be used for registry lookup. The `containers` section is accepted for metadata aliases, while the three-condition verification verdict remains based on title, year, and first author. Author aliases use the existing author-name parsing rules: write `Family, Given` (for example, `Zhang, Wei`) or `Given Family` (for example, `Wei Zhang`). Do not write surname-first `Zhang Wei` without a comma; it is not parsed as family name `Zhang`. Changes are read on the next MCP `ref_verify` or `ref_library_save` call with `verifyFirst=true`; no server restart is needed. No automatic translation or conversation/session-history lookup occurs, and aliases do not change citation-text ordering or exports. Outside private mode, the selected lookup title (which may be an alias) is sent to public registries like any other verification query; private mode prevents registry requests.
 
 ## Use
 
