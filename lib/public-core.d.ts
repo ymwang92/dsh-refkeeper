@@ -169,14 +169,13 @@ export interface CitationHit {
   readonly confidence: number;
 }
 /**
- * Split an author list without tearing "Surname, I. I." in half.
+ * Split authors while preserving comma-delimited surname/given-name pairs.
  *
- * APA and GB/T both write `Surname, I. I.` inside a comma-separated list, so a
- * naive split on `,` yields `['Zhang', 'S.', 'Li', 'W.']` — four people where
- * there are two, which then makes "first author" comparison compare a surname
- * against an initial. Comma-separated fragments that are only initials are
- * folded back into the surname they belong to. `&`/`and`/`;` stay hard
- * separators because they never appear inside one name.
+ * APA and GB/T write both `Surname, I. I.` and, in some records, `Surname,
+ * Given Names` inside comma-separated lists. Initials fold into the preceding
+ * surname; full Latin given names pair with their surname. Explicit `&`,
+ * `and`, semicolon, and Chinese author separators remain hard boundaries, and
+ * trailing `et al.` / `等` markers are not treated as authors.
  */
 export declare function splitAuthors(raw: string): string[];
 /** Parse BibTeX records in a text block, expanding @string definitions first. */

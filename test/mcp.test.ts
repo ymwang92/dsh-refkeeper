@@ -144,6 +144,26 @@ describe('stdio MCP server', () => {
         doi: '10.1234/mcp-cnki-record',
       })
 
+      const gbtThesisExtraction = await request(10, 'tools/call', {
+        name: 'ref_extract',
+        arguments: {
+          text: '赵六．面向大规模图数据的表示学习研究【D/OL】。清华大学学位论文，2022。https://doi.org/10.1234/mcp-thesis-online',
+        },
+      })
+      const gbtThesisText = (gbtThesisExtraction.result as { readonly content?: readonly { readonly text?: string }[] }).content?.[0]?.text
+      expect(gbtThesisText).toBeTypeOf('string')
+      const gbtThesisPayload = JSON.parse(gbtThesisText ?? '{}') as {
+        readonly candidates?: readonly Record<string, unknown>[]
+      }
+      expect(gbtThesisPayload.candidates).toHaveLength(1)
+      expect(gbtThesisPayload.candidates?.[0]).toMatchObject({
+        type: 'thesis',
+        title: '面向大规模图数据的表示学习研究',
+        year: 2022,
+        container: '清华大学学位论文',
+        doi: '10.1234/mcp-thesis-online',
+      })
+
       const verified = await request(4, 'tools/call', {
         name: 'ref_verify',
         arguments: { title: 'Private mode smoke', privateMode: false },

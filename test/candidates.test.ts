@@ -298,6 +298,23 @@ describe('identity requirement', () => {
     expect(candidates[0]?.key.startsWith('title:')).toBe(true)
   })
 
+  it('keeps a prose DOI visible after a complete field record', () => {
+    const candidates = extractCandidates([{
+      seq: 4,
+      text: [
+        'Title-题名：A Field Record That Must Remain Separate',
+        'Author-作者：王, 明',
+        'Year-年：2024',
+        'The following prose contains DOI 10.1234/prose-after-field-record.',
+      ].join('\n'),
+    }])
+    expect(candidates).toHaveLength(2)
+    expect(candidates).toEqual(expect.arrayContaining([
+      expect.objectContaining({ title: 'A Field Record That Must Remain Separate', year: 2024 }),
+      expect.objectContaining({ doi: '10.1234/prose-after-field-record' }),
+    ]))
+  })
+
   it('uses a BibTeX eprint as the candidate arXiv ID', () => {
     const candidate = citationCandidate(
       '@article{vaswani2017, title={Attention Is All You Need}, author={Vaswani, Ashish}, year={2017}, eprint={1706.03762}}',

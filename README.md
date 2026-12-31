@@ -183,6 +183,7 @@ PMID and PMCID must include their labels. An unlabeled 6–8 digit number such a
 ## Supported reference formats
 
 A reference pasted as a line rather than as an identifier is parsed too.
+GB/T parsing accepts journal, conference (`[C]//`), book, report, thesis (`[D]` and `[D/OL]`), and online-journal (`[J/OL]`) forms, including common Chinese punctuation. Extraction uses only text explicitly supplied by the caller: it does not read DSH session history, query CNKI, Wanfang or CQVIP, or automatically translate text.
 
 | Format | Example |
 | --- | --- |

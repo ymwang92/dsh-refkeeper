@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { extractCitations, parseBibtexBlock, parseBibtexBlocks } from '../src/core/citations.ts'
+import { extractCitations, parseBibtexBlock, parseBibtexBlocks, splitAuthors } from '../src/core/citations.ts'
 
 function first(text: string) {
   const hits = extractCitations(text)
@@ -31,6 +31,49 @@ describe('GB/T 7714 (Chinese journals)', () => {
   it('maps the report and thesis type codes', () => {
     expect(first('某机构. 中国人工智能发展报告[R]. 北京: 中国科学技术出版社, 2023.').type).toBe('report')
     expect(first('赵六. 面向大规模图数据的表示学习研究[D]. 北京: 清华大学, 2022.').type).toBe('thesis')
+  })
+
+  it('parses an online thesis with fullwidth Chinese punctuation', () => {
+    const hit = first('赵六．面向大规模图数据的表示学习研究【D/OL】。清华大学学位论文，2022。https://doi.org/10.1234/thesis-online')
+    expect(hit).toMatchObject({
+      type: 'thesis',
+      title: '面向大规模图数据的表示学习研究',
+      year: 2022,
+      container: '清华大学学位论文',
+      doi: '10.1234/thesis-online',
+    })
+  })
+
+  it('parses a conference collection after the GB/T [C]// editor segment', () => {
+    const hit = first('张三. 面向学术检索的并行方法[C]// 李四主编. 信息检索技术会议论文集, 2023: 10-18.')
+    expect(hit).toMatchObject({
+      type: 'conferencePaper',
+      title: '面向学术检索的并行方法',
+      year: 2023,
+      container: '信息检索技术会议论文集',
+      pages: '10-18',
+    })
+  })
+
+  it('parses an online journal citation and normalizes its DOI', () => {
+    const hit = first('李明. 检索增强生成方法[J/OL]. 信息检索学报, 2024, 12(3): 1-16. https://doi.org/10.1234/jol.2024.001')
+    expect(hit).toMatchObject({
+      type: 'journalArticle',
+      title: '检索增强生成方法',
+      year: 2024,
+      container: '信息检索学报',
+      volume: '12',
+      issue: '3',
+      pages: '1-16',
+      doi: '10.1234/jol.2024.001',
+    })
+  })
+
+  it('preserves full surname/given-name pairs and removes et al. / 等 markers', () => {
+    expect(splitAuthors('Smith, John; Doe, Jane; Taylor, Mary Ann; 张三; 李四; et al.'))
+      .toEqual(['Smith, John', 'Doe, Jane', 'Taylor, Mary Ann', '张三', '李四'])
+    expect(splitAuthors('张三, 李四, 王五等')).toEqual(['张三', '李四', '王五'])
+    expect(splitAuthors('Smith; J.; Doe')).toEqual(['Smith', 'J.', 'Doe'])
   })
 })
 
