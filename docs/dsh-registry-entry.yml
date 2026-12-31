@@ -6,7 +6,7 @@ url: https://github.com/ymwang92/dsh-refkeeper
 name: ymwang92/dsh-refkeeper
 category: tools
 description:
-  en: Capture and verify references, then export structured records or manuscript-ready reference lists. Order lists and citation macros by identifiers, LaTeX citekeys, or author-year citations in supplied text.
-  zh: 捕获并核验文献，可导出结构化记录或书稿可用的参考文献表。可按正文中的标识符、LaTeX citekey 或作者-年份引用排序列表与引用宏。
+  en: Capture and verify references, import EndNote/RefWorks/CNKI/Wanfang tagged text offline, and export structured records or manuscript-ready lists. Order lists and citation macros by identifiers, LaTeX citekeys, or author-year citations; use explicit aliases for multilingual matching.
+  zh: 捕获并核验文献，可离线解析 EndNote、RefWorks、知网和万方带标签文本，并导出结构化记录或书稿可用的参考文献表。可按标识符、LaTeX citekey 或作者-年份引用排序列表与引用宏；也可使用显式别名进行多语言匹配。
 # optional storefront tile; without it the market falls back to your avatar
 icon: https://raw.githubusercontent.com/ymwang92/dsh-refkeeper/main/docs/images/icon.png

@@ -97,4 +97,4 @@ The generated candidate retains the Chinese fields and DOI alongside the parsed 
 }
 ```
 
-`outputs/offline-match.json` records the local comparison: without aliases the fixture is `quarantined/0`; with the explicit title and first-author aliases it is `verified/3`. This demonstrates parser and alias behavior only, not live CNKI/Wanfang coverage or registry verification.
+`outputs/offline-match.json` records the local comparison: without aliases the fixture is `quarantined/0`; with the aliases it is `verified/3`. The no-alias result is the judge's record-selection gate: a score below `0.75` plus a failed title comparison returns `ambiguous-record` before independent year and first-author checks. The fixture already carries alternate-author forms, so this example does not show that a first-author alias is required. It demonstrates parser and alias behavior only, not live CNKI/Wanfang coverage or registry verification.

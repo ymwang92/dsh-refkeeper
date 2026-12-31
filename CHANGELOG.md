@@ -1,11 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 — 2026-12-31
 
 ### Added
 
-- Added offline tagged-citation parsing examples for EndNote, RefWorks, CNKI, and Wanfang, including GB/T 7714 `[D]`, `[D/OL]`, `[C]//`, `[M]`, and `[J/OL]` forms.
-- Added explicit v1 title, author, and container aliases for multilingual verification; alternate title/author metadata is retained, and MCP alias files reload on each `ref_verify` and `ref_library_save` `verifyFirst` request. This does not add automatic translation or live CNKI/Wanfang lookup.
+- Added offline parsing for EndNote, RefWorks, CNKI, and Wanfang tagged text, including GB/T 7714 `[D]`, `[D/OL]`, `[C]//`, `[M]`, and `[J/OL]` forms.
+- Added explicit v1 title, author, and container aliases for multilingual verification; alternate title/author metadata is retained, and MCP reloads alias files on every `ref_verify` and on `ref_library_save` requests with `verifyFirst=true`. This does not add automatic translation or live CNKI/Wanfang lookup.
 - Added a deterministic offline Chinese import example that uses the real parser, alias loader, and judge with a clearly labeled local fixture.
 
 ### Tests
@@ -16,8 +16,8 @@
 
 #### 新增
 
-- 增加 EndNote、RefWorks、知网和万方带标签引文的离线解析示例，覆盖 GB/T 7714 `[D]`、`[D/OL]`、`[C]//`、`[M]` 与 `[J/OL]` 类型。
-- 增加 v1 标题、作者和刊名显式别名，用于多语言核验；保留替代标题/作者元数据，MCP 在每个 `ref_verify` 和 `ref_library_save verifyFirst` 请求中重新读取别名文件。本次不增加自动翻译或知网/万方在线检索。
+- 增加 EndNote、RefWorks、知网和万方带标签文本的离线解析支持，覆盖 GB/T 7714 `[D]`、`[D/OL]`、`[C]//`、`[M]` 与 `[J/OL]` 类型。
+- 增加 v1 标题、作者和刊名显式别名，用于多语言核验；保留替代标题/作者元数据，MCP 在每次 `ref_verify`，以及 `verifyFirst=true` 的 `ref_library_save` 请求中重新读取别名文件。本次不增加自动翻译或知网/万方在线检索。
 - 增加确定性的中文离线导入示例，使用真实解析器、别名加载器和本地判定器，并明确标注合成记录。
 
 #### 测试
