@@ -1,0 +1,11 @@
+{
+  "source": "local-fixture",
+  "id": "zh-import-local-record-2024-01",
+  "title": "Satellite-based assessment of urban flood risk",
+  "authors": ["Wei Zhang", "Na Li"],
+  "year": 2024,
+  "container": "Journal of Hydrology",
+  "doi": "10.1234/zh-import-fixture.2024",
+  "type": "journalArticle",
+  "url": "https://example.invalid/zh-import-local-record"
+}

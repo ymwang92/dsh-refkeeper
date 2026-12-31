@@ -1,4 +1,4 @@
-# Citation-order examples
+# Citation-order and offline-import examples
 
 The `en/` and `zh/` directories contain the same manually curated references and translated manuscript text. Each `outputs/` folder contains GB/T 7714, APA 7, IEEE, LaTeX macro, Word macro, BibTeX, RIS, and Zotero CSL-JSON examples. The structured BibTeX, RIS, and Zotero CSL outputs are expected to be byte-identical whether or not manuscript text is supplied.
 
@@ -10,6 +10,8 @@ Regenerate every output from the repository root with Node.js:
 node --experimental-strip-types docs/examples/generate.mjs
 ```
 
-The fixtures are examples, not live-verified library records. The generator imports the actual `renderExport` implementation and checks the structural-export invariant; it does not query registries or modify a user's library.
+The `en/` and `zh/` fixtures are manually curated examples, not live-verified library records. `zh-import/` is a separate local parser-and-judge fixture: the generator imports the actual `extractCandidates`, `loadAliasTable`, and `judgeCandidate` implementations and compares the parsed candidate with a synthetic `record.json`. Its `verified/3` result is local fixture output, not a registry verification claim. The generator does not query registries or modify a user's library.
 
-For a real isolated stdio MCP flow with live registry verification, see [the demo](../demo.md). The project direction is in the [roadmap](../../ROADMAP.md).
+The aliases file is stored at `zh-import/refs/aliases.json`, matching the library's `<dir>/refs/aliases.json` layout. A title or author spelling can map to one or more alternates; for example, `张伟` maps to `Zhang, Wei` and `Wei Zhang`. Author aliases should use `Family, Given` or `Given Family`; `Zhang Wei` without a comma is not parsed as surname Zhang. Container aliases are retained as metadata but do not affect the three-condition verification verdict.
+
+For the separate real isolated stdio MCP flow with live registry verification, see [the demo](../demo.md). The project direction is in the [roadmap](../../ROADMAP.md).

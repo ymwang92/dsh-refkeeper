@@ -9,7 +9,7 @@ This is a public direction-of-travel summary, not a release schedule.
 | ③ | Manuscript exports | Complete | GB/T 7714, APA 7, IEEE, LaTeX/Word citation macros, and ordering by identifier, citekey, or author-year text. |
 | ④ | Operationalization | Complete | Bilingual examples and live MCP demo, issue templates, registry metadata, and refreshed panel/detail/composer screenshots. |
 | ⑤ | Reliability hardening | Complete | Workspace-isolated persistent registry caching with TTL, bounded capture lookups, in-flight URL deduplication, and regression coverage. |
-| ⑥ | Chinese research workflows | Partial | Chinese reference output and citekeys are supported; CNKI/Wanfang metadata and title matching remain open. |
+| ⑥ | Chinese research workflows | Partial | Offline CNKI/Wanfang and EndNote/RefWorks field-text import, GB/T variants, and explicit v1 title/author/container aliases; live CNKI/Wanfang metadata lookup and automatic translation remain open. |
 | ⑦ | Team collaboration | Not started | Shared-library workflows, review/CI citation checks, and conflict-aware collaboration. |
 | ⑧ | Hosted access | Not started | Authentication and a secure public HTTPS service. |
 

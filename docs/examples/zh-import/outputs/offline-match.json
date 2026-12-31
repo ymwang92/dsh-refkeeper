@@ -1,0 +1,31 @@
+{
+  "note": "Local synthetic record fixture; judgeCandidate runs without network access.",
+  "record": {
+    "source": "local-fixture",
+    "id": "zh-import-local-record-2024-01",
+    "title": "Satellite-based assessment of urban flood risk",
+    "authors": [
+      "Wei Zhang",
+      "Na Li"
+    ],
+    "year": 2024
+  },
+  "withoutAliases": {
+    "status": "quarantined",
+    "passed": 0,
+    "checks": {
+      "title": false,
+      "year": false,
+      "firstAuthor": false
+    }
+  },
+  "withAliases": {
+    "status": "verified",
+    "passed": 3,
+    "checks": {
+      "title": true,
+      "year": true,
+      "firstAuthor": true
+    }
+  }
+}

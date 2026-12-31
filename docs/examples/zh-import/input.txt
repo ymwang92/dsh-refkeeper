@@ -1,0 +1,12 @@
+Title-题名：面向城市洪涝的遥感风险评估
+Author-作者：张伟，李娜
+TitleEn-英文题名：Satellite imagery for urban flooding assessment
+AuthorEn-英文作者：W. Zhang; Na Li
+Source-刊名：水利学报
+Source-英文刊名：Journal of Hydrology
+Year-年：2024
+Volume-卷：55
+Period-期：3
+Page-页码：45–56
+DOI-DOI：10.1234/zh-import-fixture.2024
+Fund-基金：离线示例基金（非标准字段由解析器忽略）

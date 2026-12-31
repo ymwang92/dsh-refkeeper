@@ -1,0 +1,25 @@
+{
+  "input": "input.txt",
+  "candidates": [
+    {
+      "title": "面向城市洪涝的遥感风险评估",
+      "authors": [
+        "张伟",
+        "李娜"
+      ],
+      "year": 2024,
+      "container": "水利学报",
+      "doi": "10.1234/zh-import-fixture.2024",
+      "alternateTitles": [
+        "Satellite imagery for urban flooding assessment"
+      ],
+      "alternateAuthors": [
+        "W. Zhang",
+        "Na Li"
+      ],
+      "alternateContainers": [
+        "Journal of Hydrology"
+      ]
+    }
+  ]
+}
