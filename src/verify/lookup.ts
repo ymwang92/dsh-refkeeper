@@ -22,6 +22,7 @@ import {
 import { judgeCandidate } from './judge.ts'
 import { planRegistryTasks, type LookupIdentity, type RegistryTaskDescriptor } from '../core/registry-tasks.ts'
 export type { LookupIdentity } from '../core/registry-tasks.ts'
+import { aliasValues, type AliasTable } from '../core/aliases.ts'
 import type { Candidate } from '../core/candidates.ts'
 import type { RegistryBaseUrls } from '../core/registry-settings.ts'
 import type { SourceId, SourceRecord, VerificationReport } from './types.ts'
@@ -38,6 +39,7 @@ export type Fetcher = (url: string, init: { signal?: AbortSignal }) => Promise<H
 
 export interface LookupOptions {
   readonly fetcher?: Fetcher | undefined
+  readonly aliases?: AliasTable | undefined
   /** Sent to registries that support it as `mailto` or `email`. */
   readonly mailto?: string | undefined
   readonly registryBaseUrls?: Partial<RegistryBaseUrls> | undefined
@@ -51,6 +53,31 @@ export interface LookupOptions {
   readonly now?: (() => number) | undefined
   readonly sleep?: ((ms: number) => Promise<void>) | undefined
   readonly signal?: AbortSignal | undefined
+}
+
+const CJK_SCRIPT = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u
+
+function containsCjk(value: string): boolean {
+  return CJK_SCRIPT.test(value)
+}
+
+function titleForLookup(title: string, alternateTitles: readonly string[], aliases?: AliasTable): string {
+  if (!containsCjk(title)) return title
+
+  const forms: string[] = []
+  const seen = new Set<string>()
+  const add = (value: string): void => {
+    if (value.trim() === '' || seen.has(value)) return
+    seen.add(value)
+    forms.push(value)
+  }
+  for (const form of [title, ...alternateTitles]) {
+    add(form)
+    if (aliases !== undefined) {
+      for (const alias of aliasValues(aliases, 'titles', form)) add(alias)
+    }
+  }
+  return forms.find((form) => !containsCjk(form)) ?? title
 }
 
 export interface LookupResult {
@@ -555,7 +582,9 @@ export interface VerifyOutcome {
 /** A claim to check: everything is optional except one identity or a title. */
 export interface VerificationClaim {
   readonly title?: string | undefined
+  readonly alternateTitles?: readonly string[] | undefined
   readonly authors?: readonly string[] | undefined
+  readonly alternateAuthors?: readonly string[] | undefined
   readonly year?: number | undefined
   readonly doi?: string | undefined
   readonly arxivId?: string | undefined
@@ -573,7 +602,9 @@ export async function verifyCandidate(
 ): Promise<VerifyOutcome> {
   const candidate = {
     title: input.title ?? '',
+    alternateTitles: input.alternateTitles ?? [],
     authors: input.authors ?? [],
+    alternateAuthors: input.alternateAuthors ?? [],
     year: input.year,
     doi: input.doi ?? '',
     arxivId: input.arxivId ?? '',
@@ -592,7 +623,7 @@ export async function verifyCandidate(
       reportNumber: candidate.reportNumber,
       isbn: candidate.isbn,
       url: candidate.url,
-      title: candidate.title,
+      title: titleForLookup(candidate.title, candidate.alternateTitles, options.aliases),
     },
     options,
   )
@@ -617,6 +648,6 @@ export async function verifyCandidate(
     errors: lookup.errors,
     timedOut: lookup.timedOut,
     answered: lookup.answered,
-  })
+  }, options.aliases)
   return { report, records: lookup.records, lookup }
 }

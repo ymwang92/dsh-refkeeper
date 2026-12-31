@@ -46,6 +46,18 @@ describe('re-verification', () => {
     expect(verificationClaimOf(reference({ reportNumber: 'NASA/TM-1981-1234' }))).toMatchObject({ reportNumber: 'NASA/TM-1981-1234' })
   })
 
+  it('passes stored alternate titles and authors into verification claims', () => {
+    const ref = {
+      ...reference({ pmid: '12345678' }),
+      alternateTitles: ['Known English Title'],
+      alternateAuthors: ['Zhang, San'],
+    }
+    expect(verificationClaimOf(ref)).toMatchObject({
+      alternateTitles: ['Known English Title'],
+      alternateAuthors: ['Zhang, San'],
+    })
+  })
+
   it('passes PMID into verification claims', () => {
     expect(verificationClaimOf(reference({ pmid: '12345678' }))).toMatchObject({ pmid: '12345678' })
   })

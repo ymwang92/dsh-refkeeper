@@ -1,5 +1,5 @@
-import { a as VerifyOutcome, c as ReasonCode, d as SourceRecord, f as VerificationReport, h as RegistryId, i as VerificationClaim, l as SOURCE_IDS, m as RegistryBaseUrls, n as LookupOptions, o as verifyCandidate, p as VerificationStatus, r as LookupResult, s as ConditionCheck, u as SourceId } from "./lookup-B0sylvql.js";
-import { a as RefAuthor, c as StoredReference, i as REF_TYPES, l as StoredVerificationStatus, n as makeCiteKey, o as RefType, r as QuarantineState, s as StoreState, t as CitekeyStrategy } from "./citekey-C5Sct4QO.js";
+import { a as VerifyOutcome, c as ReasonCode, d as SourceRecord, f as VerificationReport, g as RegistryId, h as RegistryBaseUrls, i as VerificationClaim, l as SOURCE_IDS, m as AliasTable, n as LookupOptions, o as verifyCandidate, p as VerificationStatus, r as LookupResult, s as ConditionCheck, u as SourceId } from "./lookup-DL7zQszX.js";
+import { a as RefAuthor, c as StoredReference, i as REF_TYPES, l as StoredVerificationStatus, n as makeCiteKey, o as RefType, r as QuarantineState, s as StoreState, t as CitekeyStrategy } from "./citekey-ASSIlxIb.js";
 /** Optional contact and endpoint overrides for public registry URL construction. */
 export interface ContactOptions {
   readonly mailto?: string | undefined;
@@ -427,9 +427,9 @@ export declare function familyName(author: string): string;
 export declare function firstAuthorMatches(candidateAuthors: readonly string[], recordAuthors: readonly string[]): boolean;
 /** Minimum best-record score unless the title condition itself passes. */
 export declare const MIN_RECORD_SCORE = 0.75;
-type Comparable = Pick<Candidate, 'title' | 'authors' | 'year' | 'doi' | 'arxivId'>;
+type Comparable = Pick<Candidate, 'title' | 'authors' | 'year' | 'doi' | 'arxivId' | 'alternateTitles' | 'alternateAuthors'>;
 /** §5.3 candidate selection score for one registry record. */
-export declare function scoreRecord(candidate: Comparable, record: SourceRecord): number;
+export declare function scoreRecord(candidate: Comparable, record: SourceRecord, aliases?: AliasTable): number;
 /**
  * Judge one candidate against every record the sources returned.
  *
@@ -448,7 +448,7 @@ export declare function judgeCandidate(input: {
    * least one source actually answered with a payload we understood.
    */
   readonly answered?: readonly SourceId[] | undefined;
-}): VerificationReport;
+}, aliases?: AliasTable): VerificationReport;
 export declare function escapeBibtex(value: string): string;
 /** Entries are ordered by author-year-title so repeated exports are byte-stable. */
 export declare function renderBibtex(refs: readonly StoredReference[], strategy?: CitekeyStrategy): string;

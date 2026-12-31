@@ -1,6 +1,11 @@
 declare const REGISTRY_IDS: readonly ["crossref", "datacite", "openalex", "arxiv", "pubmed", "openlibrary"];
 type RegistryId = (typeof REGISTRY_IDS)[number];
 type RegistryBaseUrls = Readonly<Record<RegistryId, string>>;
+interface AliasTable {
+  readonly titles: ReadonlyMap<string, readonly string[]>;
+  readonly authors: ReadonlyMap<string, readonly string[]>;
+  readonly containers: ReadonlyMap<string, readonly string[]>;
+}
 /**
  * Types for the verification stage (M2).
  *
@@ -83,6 +88,7 @@ type Fetcher = (url: string, init: {
 }) => Promise<HttpResult>;
 interface LookupOptions {
   readonly fetcher?: Fetcher | undefined;
+  readonly aliases?: AliasTable | undefined;
   /** Sent to registries that support it as `mailto` or `email`. */
   readonly mailto?: string | undefined;
   readonly registryBaseUrls?: Partial<RegistryBaseUrls> | undefined;
@@ -129,7 +135,9 @@ interface VerifyOutcome {
 /** A claim to check: everything is optional except one identity or a title. */
 interface VerificationClaim {
   readonly title?: string | undefined;
+  readonly alternateTitles?: readonly string[] | undefined;
   readonly authors?: readonly string[] | undefined;
+  readonly alternateAuthors?: readonly string[] | undefined;
   readonly year?: number | undefined;
   readonly doi?: string | undefined;
   readonly arxivId?: string | undefined;
@@ -141,4 +149,4 @@ interface VerificationClaim {
 }
 /** Look the candidate up and judge it. The only network entry point in M2. */
 declare function verifyCandidate(input: VerificationClaim, options?: LookupOptions): Promise<VerifyOutcome>;
-export { VerifyOutcome as a, ReasonCode as c, SourceRecord as d, VerificationReport as f, RegistryId as h, VerificationClaim as i, SOURCE_IDS as l, RegistryBaseUrls as m, LookupOptions as n, verifyCandidate as o, VerificationStatus as p, LookupResult as r, ConditionCheck as s, LookupCache as t, SourceId as u };
+export { VerifyOutcome as a, ReasonCode as c, SourceRecord as d, VerificationReport as f, RegistryId as g, RegistryBaseUrls as h, VerificationClaim as i, SOURCE_IDS as l, AliasTable as m, LookupOptions as n, verifyCandidate as o, VerificationStatus as p, LookupResult as r, ConditionCheck as s, LookupCache as t, SourceId as u };

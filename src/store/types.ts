@@ -95,8 +95,11 @@ export interface StoredReference {
   readonly type: RefType
   readonly language?: string
   readonly title: string
+  readonly alternateTitles?: readonly string[] | undefined
   readonly containerTitle?: string
+  readonly alternateContainers?: readonly string[] | undefined
   readonly authors: readonly RefAuthor[]
+  readonly alternateAuthors?: readonly string[] | undefined
   readonly year?: number
   readonly volume?: string
   readonly issue?: string

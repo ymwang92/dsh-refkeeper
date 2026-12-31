@@ -10,6 +10,7 @@ import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
 import type { Candidate, ModelCandidateInput } from './core/candidates.ts'
 import { candidateFromModel, mergeCandidates, rankCandidates, sanitizeEvidence } from './core/candidates.ts'
+import { emptyAliasTable, loadAliasTable } from './core/aliases.ts'
 import { describeScope, parseScope } from './core/scope.ts'
 import { normalizeRegistrySettings } from './core/registry-settings.ts'
 import { captureWindowNotice } from './core/batch.ts'
@@ -354,6 +355,16 @@ export const refVerifyTool = defineTool({
       items: { type: 'string' },
       description: 'Claimed author names in citation order; only the first is compared.',
     },
+    alternateTitles: {
+      type: 'array',
+      items: { type: 'string' },
+      description: 'Optional known title spellings; no automatic translation is performed.',
+    },
+    alternateAuthors: {
+      type: 'array',
+      items: { type: 'string' },
+      description: 'Optional alternate author names in citation order; only the first is compared. Equivalent first-author spellings may also be read from the workspace refs/aliases.json.',
+    },
     year: { type: 'integer', description: 'Claimed publication year.' },
     doi: { type: 'string', description: 'DOI without the https://doi.org/ prefix.' },
     arxivId: { type: 'string', description: 'arXiv identifier, e.g. 2401.01234.' },
@@ -409,6 +420,8 @@ export const refVerifyTool = defineTool({
       {
         title: args.title,
         authors: args.authors,
+        alternateTitles: args.alternateTitles,
+        alternateAuthors: args.alternateAuthors,
         year: args.year,
         doi: args.doi,
         arxivId: args.arxivId,
@@ -420,6 +433,7 @@ export const refVerifyTool = defineTool({
         mailto: config.settings.mailto,
         registryBaseUrls: config.settings.registryBaseUrls,
         privateMode: config.settings.privateMode,
+        aliases: cwd === '' ? emptyAliasTable : await loadAliasTable(cwd),
       },
     )
     const report = outcome.report
@@ -514,11 +528,13 @@ async function storeDeps(cwd: string, signal?: AbortSignal): Promise<StoreComman
   })
   const config = cwd === '' ? normalizeRegistrySettings({}) : await readRegistrySettings(cwd)
   const privateMode = config.settings.privateMode
+  const aliases = cwd === '' ? emptyAliasTable : await loadAliasTable(cwd)
   const verificationOptions = {
     cache: lookupCacheForWorkspace(cwd),
     mailto: config.settings.mailto,
     registryBaseUrls: config.settings.registryBaseUrls,
     privateMode,
+    aliases,
     ...(signal === undefined ? {} : { signal }),
   }
   return {
@@ -1028,11 +1044,13 @@ function mount(ctx: Context) {
               const session = invocation.agent.session as unknown as SessionLike
               const cwd = workspaceOf(session)
               const registryConfig = cwd === '' ? normalizeRegistrySettings({}) : await readRegistrySettings(cwd)
+              const aliases = cwd === '' ? emptyAliasTable : await loadAliasTable(cwd)
               const verificationOptions = {
                 cache: lookupCacheForWorkspace(cwd),
                 mailto: registryConfig.settings.mailto,
                 registryBaseUrls: registryConfig.settings.registryBaseUrls,
                 privateMode: registryConfig.settings.privateMode,
+                aliases,
                 signal: invocation.signal,
               }
               if (raw === 'verify' || raw.startsWith('verify ') || raw.startsWith('verify\t')) {

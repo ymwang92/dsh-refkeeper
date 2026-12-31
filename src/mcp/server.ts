@@ -4,6 +4,7 @@ import { McpServer } from '@modelcontextprotocol/server'
 import packageJson from '../../package.json'
 import { z } from 'zod'
 import { dedupeAuthorNames } from '../core/authors.ts'
+import { loadAliasTable } from '../core/aliases.ts'
 import { checkCitationConsistency, renderAuditReport, summarizeAudit } from '../core/audit.ts'
 import type { AuditEntry } from '../core/audit.ts'
 import { saveFromPayload } from '../host/store-command.ts'
@@ -78,8 +79,11 @@ const storedReferenceSchema = z.object({
   type: refTypeSchema,
   language: z.string().optional(),
   title: z.string(),
+  alternateTitles: z.array(z.string()).optional(),
   containerTitle: z.string().optional(),
+  alternateContainers: z.array(z.string()).optional(),
   authors: z.array(authorSchema),
+  alternateAuthors: z.array(z.string()).optional(),
   year: z.number().int().optional(),
   volume: z.string().optional(),
   issue: z.string().optional(),
@@ -101,6 +105,8 @@ const storedReferenceSchema = z.object({
 const verifyInputSchema = z.object({
   title: z.string().optional(),
   authors: z.array(z.string()).optional(),
+  alternateTitles: z.array(z.string()).optional(),
+  alternateAuthors: z.array(z.string()).optional(),
   year: z.number().int().optional(),
   doi: z.string().optional(),
   arxivId: z.string().optional(),
@@ -133,6 +139,8 @@ const libraryGetInputSchema = z.object({
 const librarySaveInputSchema = z.object({
   title: z.string().trim().min(1).max(4000),
   authors: z.array(z.string().trim().min(1).max(1000)).max(100).optional(),
+  alternateTitles: z.array(z.string().trim().min(1).max(4000)).max(100).optional(),
+  alternateAuthors: z.array(z.string().trim().min(1).max(1000)).max(100).optional(),
   year: z.number().int().optional(),
   doi: z.string().trim().min(1).max(1000).optional(),
   arxivId: z.string().trim().min(1).max(1000).optional(),
@@ -141,6 +149,7 @@ const librarySaveInputSchema = z.object({
   isbn: z.string().trim().min(1).max(1000).optional(),
   reportNumber: z.string().trim().min(1).max(1000).optional(),
   containerTitle: z.string().trim().min(1).max(4000).optional(),
+  alternateContainers: z.array(z.string().trim().min(1).max(4000)).max(100).optional(),
   publisher: z.string().trim().min(1).max(4000).optional(),
   publisherPlace: z.string().trim().min(1).max(1000).optional(),
   pages: z.string().trim().min(1).max(1000).optional(),
@@ -251,6 +260,9 @@ export function createRefkeeperMcpServer(options: RefkeeperMcpOptions = {}): Mcp
       join(libraryDir, 'refs', 'cache', 'registry-lookups.json'),
     ),
   }
+  let aliasTablePromise: ReturnType<typeof loadAliasTable> | undefined
+  const aliasesForLibrary = (): ReturnType<typeof loadAliasTable> =>
+    (aliasTablePromise ??= loadAliasTable(libraryDir))
   const server = new McpServer({ name: 'dsh-refkeeper', version: packageJson.version })
 
   server.registerTool('ref_extract', {
@@ -264,7 +276,7 @@ export function createRefkeeperMcpServer(options: RefkeeperMcpOptions = {}): Mcp
   })
 
   server.registerTool('ref_verify', {
-    description: 'Verify one bibliographic claim against registries. Claim data may be sent to public registries. Set privateMode=true or REFKEEPER_PRIVATE_MODE=1 to prevent all registry requests.',
+    description: 'Verify one bibliographic claim against registries. Optional alternateTitles are known title forms; alternateAuthors is an alternate author list in citation order, of which only the first entry is compared. Known bidirectional first-author/title aliases may also be read from the library refs/aliases.json. No automatic translation is performed. Claim data may be sent to public registries. Set privateMode=true or REFKEEPER_PRIVATE_MODE=1 to prevent all registry requests.',
     inputSchema: verifyInputSchema,
   }, async (input) => {
     const { privateMode: requestPrivateMode, ...claim } = input
@@ -272,8 +284,10 @@ export function createRefkeeperMcpServer(options: RefkeeperMcpOptions = {}): Mcp
       .some((value) => typeof value === 'string' && value.trim() !== '')
     if (!hasIdentity) throw new Error('Provide a title or identifier to verify.')
     const effectivePrivateMode = privateMode || requestPrivateMode === true
+    const aliases = serverLookupOptions.aliases ?? await aliasesForLibrary()
     const result = await verifyCandidate(claim, {
       ...serverLookupOptions,
+      aliases,
       privateMode: effectivePrivateMode,
     })
     return textResult({ ...result, privateMode: effectivePrivateMode })
@@ -380,7 +394,7 @@ export function createRefkeeperMcpServer(options: RefkeeperMcpOptions = {}): Mcp
   })
 
   server.registerTool('ref_library_save', {
-    description: `Save one reference to ${libraryDir}/refs/ using the shared DSH store. By default this is a local manual save. Set verifyFirst=true to send citation fields to public registries for verification; only verified registry metadata is saved. verifyFirst is refused in private mode.`,
+    description: `Save one reference to ${libraryDir}/refs/ using the shared DSH store. Optional alternateTitles and alternateContainers are known spellings; alternateAuthors is an alternate author list in citation order. No automatic translation is performed. By default this is a local manual save. Set verifyFirst=true to send citation fields to public registries for verification; only verified registry metadata is saved, and only the first author entry is compared. verifyFirst is refused in private mode.`,
     inputSchema: librarySaveInputSchema,
   }, async (input) => {
     const { note, verifyFirst, ...fields } = input
@@ -396,6 +410,8 @@ export function createRefkeeperMcpServer(options: RefkeeperMcpOptions = {}): Mcp
       const claim = {
         title: fields.title,
         ...(fields.authors ? { authors: fields.authors } : {}),
+        ...(fields.alternateTitles ? { alternateTitles: fields.alternateTitles } : {}),
+        ...(fields.alternateAuthors ? { alternateAuthors: fields.alternateAuthors } : {}),
         ...(fields.year !== undefined ? { year: fields.year } : {}),
         ...(fields.doi ? { doi: fields.doi } : {}),
         ...(fields.arxivId ? { arxivId: fields.arxivId } : {}),
@@ -409,8 +425,10 @@ export function createRefkeeperMcpServer(options: RefkeeperMcpOptions = {}): Mcp
       }
       let outcome
       try {
+        const aliases = serverLookupOptions.aliases ?? await aliasesForLibrary()
         outcome = await (options.verifier ?? verifyCandidate)(claim, {
           ...serverLookupOptions,
+          aliases,
           privateMode: false,
         })
       } catch (error) {
@@ -443,6 +461,9 @@ export function createRefkeeperMcpServer(options: RefkeeperMcpOptions = {}): Mcp
       const payload = {
         title: record.title,
         authors: dedupeAuthorNames(record.authors),
+        ...(fields.alternateTitles ? { alternateTitles: fields.alternateTitles } : {}),
+        ...(fields.alternateContainers ? { alternateContainers: fields.alternateContainers } : {}),
+        ...(fields.alternateAuthors ? { alternateAuthors: fields.alternateAuthors } : {}),
         ...(record.year !== undefined ? { year: record.year } : {}),
         ...(fields.doi ? { doi: fields.doi } : {}),
         ...(fields.arxivId ? { arxivId: fields.arxivId } : {}),

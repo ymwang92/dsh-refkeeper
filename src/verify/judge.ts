@@ -10,6 +10,7 @@
  */
 
 import type { Candidate } from '../core/candidates.ts'
+import { aliasValues, emptyAliasTable, type AliasTable } from '../core/aliases.ts'
 import { familyName, firstAuthorMatches, titleSimilarity } from './match.ts'
 import { titleMatches, yearMatches } from './match.ts'
 import type { ConditionCheck, ReasonCode, SourceId, SourceRecord, VerificationReport } from './types.ts'
@@ -17,13 +18,95 @@ import type { ConditionCheck, ReasonCode, SourceId, SourceRecord, VerificationRe
 /** Minimum best-record score unless the title condition itself passes. */
 export const MIN_RECORD_SCORE = 0.75
 
-type Comparable = Pick<Candidate, 'title' | 'authors' | 'year' | 'doi' | 'arxivId'>
+type Comparable = Pick<Candidate, 'title' | 'authors' | 'year' | 'doi' | 'arxivId' | 'alternateTitles' | 'alternateAuthors'>
+
+function addTerm(terms: string[], seen: Set<string>, term: string | undefined): void {
+  if (term === undefined || term.trim() === '' || seen.has(term)) return
+  seen.add(term)
+  terms.push(term)
+}
+
+function termForms(terms: readonly (string | undefined)[], kind: 'titles' | 'authors', aliases?: AliasTable): string[] {
+  const table = aliases ?? emptyAliasTable
+  const expanded: string[] = []
+  const seen = new Set<string>()
+  for (const term of terms) {
+    if (term === undefined || term.trim() === '') continue
+    addTerm(expanded, seen, term)
+    for (const alias of aliasValues(table, kind, term)) addTerm(expanded, seen, alias)
+  }
+  return expanded
+}
+
+function titleComparison(candidate: Comparable, record: SourceRecord, aliases?: AliasTable): {
+  readonly pass: boolean
+  readonly ours: string
+  readonly theirs: string
+  readonly score: number
+} {
+  const candidateTitles = termForms([candidate.title, ...(candidate.alternateTitles ?? [])], 'titles', aliases)
+  const recordTitles = termForms([record.title], 'titles', aliases)
+  let score = 0
+  let bestOurs = candidate.title
+  let bestTheirs = record.title
+  let matched: { readonly ours: string; readonly theirs: string } | undefined
+
+  for (const ours of candidateTitles) {
+    for (const theirs of recordTitles) {
+      const similarity = titleSimilarity(ours, theirs)
+      if (similarity > score) {
+        score = similarity
+        bestOurs = ours
+        bestTheirs = theirs
+      }
+      if (titleMatches(ours, theirs) && matched === undefined) matched = { ours, theirs }
+    }
+  }
+
+  return {
+    pass: matched !== undefined,
+    ours: matched?.ours ?? bestOurs,
+    theirs: matched?.theirs ?? bestTheirs,
+    score,
+  }
+}
+
+function firstAuthorComparison(candidate: Comparable, record: SourceRecord, aliases?: AliasTable): {
+  readonly pass: boolean
+  readonly ours: string
+  readonly theirs: string
+} {
+  const candidateAuthors = termForms([
+    candidate.authors[0],
+    candidate.alternateAuthors?.[0],
+  ], 'authors', aliases)
+  const recordAuthors = termForms([record.authors[0]], 'authors', aliases)
+  let matched: { readonly ours: string; readonly theirs: string } | undefined
+
+  for (const ours of candidateAuthors) {
+    for (const theirs of recordAuthors) {
+      if (firstAuthorMatches([ours], [theirs])) {
+        matched = { ours, theirs }
+        break
+      }
+    }
+    if (matched !== undefined) break
+  }
+
+  const ours = matched?.ours ?? candidateAuthors[0] ?? ''
+  const theirs = matched?.theirs ?? recordAuthors[0] ?? ''
+  return {
+    pass: matched !== undefined,
+    ours: familyName(ours) || '(unknown)',
+    theirs: familyName(theirs) || '(unknown)',
+  }
+}
 
 /** §5.3 candidate selection score for one registry record. */
-export function scoreRecord(candidate: Comparable, record: SourceRecord): number {
-  const title = titleSimilarity(candidate.title, record.title)
+export function scoreRecord(candidate: Comparable, record: SourceRecord, aliases?: AliasTable): number {
+  const title = titleComparison(candidate, record, aliases).score
   const year = yearMatches(candidate.year, record.year) ? 1 : 0
-  const author = firstAuthorMatches(candidate.authors, record.authors) ? 1 : 0
+  const author = firstAuthorComparison(candidate, record, aliases).pass ? 1 : 0
   return 0.6 * title + 0.25 * year + 0.15 * author
 }
 
@@ -51,7 +134,7 @@ export function judgeCandidate(input: {
    * least one source actually answered with a payload we understood.
    */
   readonly answered?: readonly SourceId[] | undefined
-}): VerificationReport {
+}, aliases?: AliasTable): VerificationReport {
   const { candidate, records } = input
   const errors = input.errors ?? []
   const sources = [...new Set(records.map((record) => record.source))]
@@ -64,7 +147,7 @@ export function judgeCandidate(input: {
   }
 
   const best = records
-    .map((record) => ({ record, score: scoreRecord(candidate, record) }))
+    .map((record) => ({ record, score: scoreRecord(candidate, record, aliases) }))
     .sort((a, b) => b.score - a.score)[0]
 
   if (best === undefined) {
@@ -92,7 +175,7 @@ export function judgeCandidate(input: {
     }
   }
 
-  if (best.score < MIN_RECORD_SCORE && !titleMatches(candidate.title, best.record.title)) {
+  if (best.score < MIN_RECORD_SCORE && !titleComparison(candidate, best.record, aliases).pass) {
     const reasons: ReasonCode[] = ['ambiguous-record']
     if (input.timedOut === true) reasons.push('timeout')
     if (errors.length > 0) reasons.push('source-error')
@@ -108,11 +191,12 @@ export function judgeCandidate(input: {
   }
 
   const record = best.record
+  const titleComparisonResult = titleComparison(candidate, record, aliases)
   const title = check(
-    titleMatches(candidate.title, record.title),
-    candidate.title,
-    record.title,
-    titleSimilarity(candidate.title, record.title),
+    titleComparisonResult.pass,
+    titleComparisonResult.ours,
+    titleComparisonResult.theirs,
+    titleComparisonResult.score,
   )
   const year = check(
     yearMatches(candidate.year, record.year),
@@ -120,10 +204,11 @@ export function judgeCandidate(input: {
     record.year === undefined ? '(unknown)' : String(record.year),
     -1,
   )
+  const firstAuthorComparisonResult = firstAuthorComparison(candidate, record, aliases)
   const firstAuthor = check(
-    firstAuthorMatches(candidate.authors, record.authors),
-    familyName(candidate.authors[0] ?? '') || '(unknown)',
-    familyName(record.authors[0] ?? '') || '(unknown)',
+    firstAuthorComparisonResult.pass,
+    firstAuthorComparisonResult.ours,
+    firstAuthorComparisonResult.theirs,
     -1,
   )
   const passed = [title, year, firstAuthor].filter((entry) => entry.pass).length

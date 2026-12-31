@@ -100,6 +100,44 @@ function authors(value: unknown): RefAuthor[] {
   return out
 }
 
+function normalizedTextKey(value: string): string {
+  return value.normalize('NFKC').trim().replace(/\s+/gu, ' ').toLowerCase()
+}
+
+function alternateStrings(value: unknown, primary: readonly string[] = []): readonly string[] | undefined {
+  if (!Array.isArray(value)) return undefined
+  const excluded = new Set(primary.map(normalizedTextKey))
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const item of value) {
+    const text = str(item)
+    if (text === undefined) continue
+    const key = normalizedTextKey(text)
+    if (key === '' || excluded.has(key) || seen.has(key)) continue
+    seen.add(key)
+    out.push(text)
+  }
+  return out.length === 0 ? undefined : out
+}
+
+function primaryAuthorTexts(value: readonly RefAuthor[]): string[] {
+  const out: string[] = []
+  for (const author of value) {
+    const family = str(author.family)
+    const given = str(author.given)
+    const literal = str(author.literal)
+    if (literal !== undefined) out.push(literal)
+    if (family !== undefined && given !== undefined) {
+      out.push(`${family}, ${given}`, `${given} ${family}`)
+    } else if (family !== undefined) {
+      out.push(family)
+    } else if (given !== undefined) {
+      out.push(given)
+    }
+  }
+  return out
+}
+
 /**
  * Identity fields, accepted in two shapes on purpose:
  *   `{ identifiers: { doi } }`  — the stored shape, used by tools and stores
@@ -149,6 +187,11 @@ export function coerceReference(raw: unknown, now: string): StoredReference | un
   const ids = identifiers(raw)
   const year = num(raw['year'])
   const addedAt = str(raw['addedAt']) ?? now
+  const containerTitle = str(raw['containerTitle'])
+  const storedAuthors = authors(raw['authors'])
+  const alternateTitles = alternateStrings(raw['alternateTitles'], [title])
+  const alternateContainers = alternateStrings(raw['alternateContainers'], containerTitle === undefined ? [] : [containerTitle])
+  const alternateAuthors = alternateStrings(raw['alternateAuthors'], primaryAuthorTexts(storedAuthors))
   const base = {
     title,
     year,
@@ -172,8 +215,11 @@ export function coerceReference(raw: unknown, now: string): StoredReference | un
     type,
     ...(str(raw['language']) ? { language: str(raw['language']) as string } : {}),
     title,
-    ...(str(raw['containerTitle']) ? { containerTitle: str(raw['containerTitle']) as string } : {}),
-    authors: authors(raw['authors']),
+    ...(containerTitle === undefined ? {} : { containerTitle }),
+    ...(alternateTitles === undefined ? {} : { alternateTitles }),
+    ...(alternateContainers === undefined ? {} : { alternateContainers }),
+    authors: storedAuthors,
+    ...(alternateAuthors === undefined ? {} : { alternateAuthors }),
     ...(year !== undefined ? { year } : {}),
     ...(str(raw['volume']) ? { volume: str(raw['volume']) as string } : {}),
     ...(str(raw['issue']) ? { issue: str(raw['issue']) as string } : {}),

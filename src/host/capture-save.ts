@@ -165,6 +165,9 @@ export async function saveCaptured(
     const payload = {
       title: candidate.title,
       authors: candidate.authors.map(authorPayload),
+      ...(candidate.alternateTitles === undefined ? {} : { alternateTitles: candidate.alternateTitles }),
+      ...(candidate.alternateContainers === undefined ? {} : { alternateContainers: candidate.alternateContainers }),
+      ...(candidate.alternateAuthors === undefined ? {} : { alternateAuthors: candidate.alternateAuthors }),
       year: candidate.year,
       type: candidate.type,
       doi: candidate.doi,

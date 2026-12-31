@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
@@ -268,6 +268,105 @@ describe('workspace-backed MCP reference library', () => {
       })
       const afterDuplicate = await callToolRequest(12, 'ref_library_list', {})
       expect(afterDuplicate.count).toBe(2)
+    } finally {
+      child.kill('SIGTERM')
+      lines.close()
+      await exited
+      rmSync(tempRoot, { recursive: true, force: true })
+    }
+  }, 60_000)
+
+  it('loads workspace aliases for real stdio verification and ignores misses', async () => {
+    const tempRoot = mkdtempSync(join(tmpdir(), 'refkeeper-mcp-alias-'))
+    const libraryDir = join(tempRoot, 'library')
+    mkdirSync(join(libraryDir, 'refs'), { recursive: true })
+    writeFileSync(join(libraryDir, 'refs', 'aliases.json'), JSON.stringify({
+      version: 1,
+      titles: { '中文标题': 'Alias Research Title' },
+      authors: { '张三': 'Zhang, San' },
+      containers: {},
+    }), 'utf8')
+
+    const preload = `
+globalThis.fetch = async (input) => {
+  const url = new URL(String(input))
+  const crossrefHit = url.searchParams.get('query.bibliographic') === 'Alias Research Title'
+  const openalexHit = url.searchParams.get('search') === 'Alias Research Title'
+  const crossrefItem = {
+    DOI: '10.1234/alias-hit', title: ['Alias Research Title'],
+    author: [{ family: 'Zhang', given: 'San' }], issued: { 'date-parts': [[2024]] },
+    'container-title': ['Alias Journal'], type: 'journal-article', URL: 'https://doi.org/10.1234/alias-hit'
+  }
+  const openalexItem = {
+    id: 'https://openalex.org/W123456789', title: 'Alias Research Title',
+    authorships: [{ author: { display_name: 'Zhang, San' } }], publication_year: 2024,
+    primary_location: { source: { display_name: 'Alias Journal' } },
+    doi: 'https://doi.org/10.1234/alias-hit', type: 'article'
+  }
+  const json = (value) => new Response(JSON.stringify(value), { status: 200, headers: { 'content-type': 'application/json' } })
+  if (url.hostname === 'api.crossref.org') return json({ message: { items: crossrefHit ? [crossrefItem] : [] } })
+  if (url.hostname === 'api.openalex.org') return json({ results: openalexHit ? [openalexItem] : [] })
+  if (url.hostname === 'export.arxiv.org') return new Response('<feed xmlns="http://www.w3.org/2005/Atom"></feed>', { status: 200 })
+  return new Response('{}', { status: 404 })
+}
+`
+    const preloadUrl = `data:text/javascript,${encodeURIComponent(preload)}`
+    const child = spawn(process.execPath, ['--import', preloadUrl, mcpEntry, '--library', libraryDir], {
+      cwd: tempRoot,
+      env: { ...process.env, REFKEEPER_PRIVATE_MODE: '0' },
+      stdio: ['pipe', 'pipe', 'pipe'],
+    })
+    const lines = createInterface({ input: child.stdout })
+    const exited = new Promise<void>((resolve) => child.once('exit', () => resolve()))
+    let stderr = ''
+    child.stderr.setEncoding('utf8').on('data', (chunk: string) => { stderr += chunk })
+
+    const request = (id: number, method: string, params: unknown): Promise<RpcMessage> => new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        lines.off('line', onLine)
+        reject(new Error(`Timed out waiting for ${method}. stderr=${stderr}`))
+      }, 15_000)
+      const onLine = (line: string) => {
+        let message: RpcMessage
+        try { message = JSON.parse(line) as RpcMessage } catch { return }
+        if (message.id !== id) return
+        clearTimeout(timeout)
+        lines.off('line', onLine)
+        resolve(message)
+      }
+      lines.on('line', onLine)
+      child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`)
+    })
+
+    try {
+      const initialized = await request(1, 'initialize', {
+        protocolVersion: LATEST_PROTOCOL_VERSION,
+        capabilities: {},
+        clientInfo: { name: 'refkeeper-alias-stdio-test', version: '1.0.0' },
+      })
+      expect(initialized.error).toBeUndefined()
+      child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })}\n`)
+
+      const callTool = async (id: number, args: { readonly title: string; readonly authors: string[]; readonly year: number }) => {
+        const response = await request(id, 'tools/call', { name: 'ref_verify', arguments: args })
+        expect(response.error).toBeUndefined()
+        const result = response.result as { readonly isError?: boolean; readonly content?: readonly { readonly text?: string }[] }
+        expect(result.isError).not.toBe(true)
+        const text = result.content?.[0]?.text
+        expect(text).toBeTypeOf('string')
+        return JSON.parse(text as string) as {
+          readonly report: { readonly status: string; readonly passed?: number }
+          readonly records: readonly unknown[]
+        }
+      }
+
+      const hit = await callTool(2, { title: '中文标题', authors: ['张三'], year: 2024 })
+      expect(hit.report).toMatchObject({ status: 'verified', passed: 3 })
+      expect(hit.records).not.toHaveLength(0)
+
+      const miss = await callTool(3, { title: '未映射标题', authors: ['未映射作者'], year: 2024 })
+      expect(miss.report.status).not.toBe('verified')
+      expect(miss.records).toHaveLength(0)
     } finally {
       child.kill('SIGTERM')
       lines.close()

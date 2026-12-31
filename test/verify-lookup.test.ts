@@ -543,6 +543,27 @@ describe('verifyCandidate', () => {
     expect(outcome.report.passed).toBe(3)
   })
 
+  it('uses caller-supplied alternate title and author forms for scoring', async () => {
+    const fetcher = routed([
+      { match: 'api.crossref.org', reply: () => respond(200, crossrefEnvelope) },
+      { match: 'api.openalex.org', reply: () => respond(200, openalexWork) },
+      { match: 'api.datacite.org', reply: () => respond(404, '{}') },
+    ])
+    const outcome = await verifyCandidate({
+      title: 'A title not present in registries',
+      alternateTitles: ['深度学习在医学影像中的应用综述'],
+      authors: ['An unrelated author'],
+      alternateAuthors: ['Zhang, Wei'],
+      year: 2024,
+      doi: '10.1000/abc',
+    }, { fetcher, retries: 0 })
+
+    expect(outcome.report.status).toBe('verified')
+    expect(outcome.report.title.pass).toBe(true)
+    expect(outcome.report.firstAuthor.pass).toBe(true)
+    expect(outcome.report.passed).toBe(3)
+  })
+
   it('quarantines a work no registry knows, and does not call it fabricated-by-outage', async () => {
     const fetcher = routed([
       // A DOI lookup that misses is a 404 at all three registries; a 200 with

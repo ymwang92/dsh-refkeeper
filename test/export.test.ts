@@ -29,6 +29,24 @@ function ref(overrides: Record<string, unknown> = {}): StoredReference {
 }
 
 describe('bibtex export', () => {
+  it('keeps all ten export formats byte-identical when alternate spellings are present', () => {
+    const original = ref()
+    const withAlternates: StoredReference = {
+      ...original,
+      alternateTitles: ['A known alternate title'],
+      alternateContainers: ['A known alternate journal'],
+      alternateAuthors: ['Example, Alternate'],
+    }
+    const formats = [
+      'bibtex', 'bbt-bibtex', 'ris', 'csl-json', 'zotero-csl',
+      'gbt-7714', 'apa', 'ieee', 'citation-macro', 'citation-macro-word',
+    ] as const
+
+    for (const format of formats) {
+      expect(renderExport(format, [withAlternates])).toBe(renderExport(format, [original]))
+    }
+  })
+
   it('escapes the characters that would break a field', () => {
     expect(escapeBibtex('100% of ~5 x 10^3 & 2_000 #1 $5')).toBe(
       '100\\% of \\textasciitilde{}5 x 10\\textasciicircum{}3 \\& 2\\_000 \\#1 \\$5',

@@ -448,6 +448,34 @@ describe('reference identity', () => {
     expect(withIds?.id).not.toContain('pmid:')
     expect(withIds?.id).not.toContain('pmcid:')
   })
+
+  it('normalizes and persists alternate title, container, and author forms', async () => {
+    const stored = coerceReference({
+      title: 'Primary Study',
+      type: 'journalArticle',
+      authors: [{ family: 'Zhang', given: 'San' }],
+      containerTitle: 'Primary Journal',
+      doi: '10.1234/alternate-store',
+      alternateTitles: ['Ａ Study', 'a study', 'Primary Study', '  '],
+      alternateContainers: ['Journal of Examples', 'journal of examples', 'Primary Journal'],
+      alternateAuthors: ['Zhang, San', 'San Zhang', '张三', ' 张三 '],
+    }, now)
+    expect(stored).toMatchObject({
+      alternateTitles: ['Ａ Study'],
+      alternateContainers: ['Journal of Examples'],
+      alternateAuthors: ['张三'],
+      id: 'doi:10.1234/alternate-store',
+    })
+
+    await saveReference(workspace, stored!, { now })
+    const loaded = await loadStore(workspace)
+    expect(loaded.state.references[0]).toMatchObject({
+      alternateTitles: ['Ａ Study'],
+      alternateContainers: ['Journal of Examples'],
+      alternateAuthors: ['张三'],
+      id: 'doi:10.1234/alternate-store',
+    })
+  })
 })
 
 describe('annotated.md', () => {

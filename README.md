@@ -242,6 +242,21 @@ Private mode is opt-in and is controlled by `privateMode` in `refs/settings.json
 
 The panel's **Export to** path is stored in `refs/settings.json` and must stay inside the session workspace; the library remains at `refs/refs.json`.
 
+#### Multilingual metadata aliases
+
+The optional, local `refs/aliases.json` file sits next to `refs/refs.json` in the DSH workspace or MCP library directory. It is separate from `refs/settings.json` and read-only: Refkeeper never creates or rewrites it.
+
+```json
+{
+  "version": 1,
+  "titles": { "中文题名": "English title" },
+  "authors": { "张伟": ["Wei Zhang", "Zhang Wei"] },
+  "containers": { "中文期刊名": "Journal Name" }
+}
+```
+
+Each section maps a spelling to one string or a list of spellings; mappings work in both directions. Lookup keys use Unicode NFKC, folded whitespace, and case-insensitive comparison. Title and first-author forms expand verification comparisons; when a primary title contains CJK characters, a known non-CJK title form can be used for registry lookup. The `containers` section is accepted for metadata aliases, while the three-condition verification verdict remains based on title, year, and first author. A missing, malformed, or unsupported-version file behaves as an empty map. No translation or conversation/session-history lookup occurs, and aliases do not change citation-text ordering or exports. Outside private mode, the selected lookup title (which may be an alias) is sent to public registries like any other verification query; private mode prevents registry requests.
+
 ## Use
 
 1. Open a conversation that cited papers and open the capture panel above the composer.

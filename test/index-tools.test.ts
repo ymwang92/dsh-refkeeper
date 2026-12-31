@@ -1,3 +1,6 @@
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { refCaptureTool, refVerifyTool } from '../src/index.ts'
 
@@ -90,6 +93,86 @@ describe('model-facing tools', () => {
     expect(report.note).toContain('PMID')
     expect(report.note).toContain('PMCID')
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('loads workspace aliases for title lookup and ignores an unmatched claim', async () => {
+    const workspace = await mkdtemp(join(tmpdir(), 'refkeeper-index-alias-'))
+    try {
+      const refsDir = join(workspace, 'refs')
+      await mkdir(refsDir, { recursive: true })
+      await writeFile(join(refsDir, 'aliases.json'), JSON.stringify({
+        version: 1,
+        titles: { '中文标题': 'Alias Research Title' },
+        authors: { '张三': 'Zhang, San' },
+        containers: {},
+      }), 'utf8')
+
+      const requested: string[] = []
+      const crossrefItem = {
+        DOI: '10.1234/alias-hit',
+        title: ['Alias Research Title'],
+        author: [{ family: 'Zhang', given: 'San' }],
+        issued: { 'date-parts': [[2024]] },
+        'container-title': ['Alias Journal'],
+        type: 'journal-article',
+        URL: 'https://doi.org/10.1234/alias-hit',
+      }
+      const openalexItem = {
+        id: 'https://openalex.org/W123456789',
+        title: 'Alias Research Title',
+        authorships: [{ author: { display_name: 'Zhang, San' } }],
+        publication_year: 2024,
+        primary_location: { source: { display_name: 'Alias Journal' } },
+        doi: 'https://doi.org/10.1234/alias-hit',
+        type: 'article',
+      }
+      const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+        const url = new URL(String(input))
+        requested.push(String(url))
+        if (url.hostname === 'api.crossref.org') {
+          const title = url.searchParams.get('query.bibliographic')
+          return response({ message: { items: title === 'Alias Research Title' ? [crossrefItem] : [] } })
+        }
+        if (url.hostname === 'api.openalex.org') {
+          const title = url.searchParams.get('search')
+          return response({ results: title === 'Alias Research Title' ? [openalexItem] : [] })
+        }
+        if (url.hostname === 'export.arxiv.org') {
+          return new Response('<feed xmlns="http://www.w3.org/2005/Atom"></feed>', {
+            status: 200,
+            headers: { 'content-type': 'application/atom+xml' },
+          })
+        }
+        return new Response('{}', { status: 404 })
+      })
+      vi.stubGlobal('fetch', fetchMock)
+
+      const context = {
+        agent: { session: { header: { cwd: workspace } } },
+      } as unknown as Parameters<typeof refVerifyTool.execute>[1]
+      const hit = await refVerifyTool.execute({
+        title: '中文标题',
+        alternateTitles: ['Known Alternate Title'],
+        authors: ['张三'],
+        alternateAuthors: ['Zhang, San'],
+        year: 2024,
+      }, context)
+      const hitReport = JSON.parse(hit.reportJson) as { report: { status: string; passed: number } }
+      expect(hitReport.report).toMatchObject({ status: 'verified', passed: 3 })
+      expect(requested.some((value) => {
+        const url = new URL(value)
+        return url.searchParams.get('query.bibliographic') === 'Alias Research Title'
+          || url.searchParams.get('search') === 'Alias Research Title'
+      })).toBe(true)
+
+      const miss = await refVerifyTool.execute({ title: '未映射标题', authors: ['未映射作者'], year: 2024 }, context)
+      const missReport = JSON.parse(miss.reportJson) as { report: { status: string }; records: unknown[] }
+      expect(missReport.report.status).not.toBe('verified')
+      expect(missReport.records).toHaveLength(0)
+      expect(requested.some((value) => new URL(value).searchParams.get('query.bibliographic') === '未映射标题')).toBe(true)
+    } finally {
+      await rm(workspace, { recursive: true, force: true })
+    }
   })
 
   it('includes both capture truncation states in rendered output', () => {

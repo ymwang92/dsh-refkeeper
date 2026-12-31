@@ -540,6 +540,8 @@ export interface StoreCommandResult {
 export function verificationClaimOf(ref: StoredReference): VerificationClaim {
   return {
     title: ref.title,
+    ...(ref.alternateTitles === undefined ? {} : { alternateTitles: ref.alternateTitles }),
+    ...(ref.alternateAuthors === undefined ? {} : { alternateAuthors: ref.alternateAuthors }),
     authors: ref.authors.map((author) => author.family ?? author.literal ?? '').filter((name) => name !== ''),
     year: ref.year,
     doi: ref.identifiers.doi,
