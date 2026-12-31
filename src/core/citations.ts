@@ -39,6 +39,7 @@ export interface CitationHit {
   readonly issue: string
   readonly pages: string
   readonly doi: string
+  readonly url?: string | undefined
   readonly arxivId?: string | undefined
   readonly raw: string
   readonly confidence: number
@@ -147,6 +148,18 @@ function parseVolumeIssuePages(tail: string): { volume: string; issue: string; p
 // pattern identical to the identifier pass or the two disagree on one DOI.
 const DOI_IN_TEXT = /\b10\.\d{4,9}\/[-._;()/:a-z0-9<>]+/iu
 
+function urlInText(raw: string): string {
+  const url = raw.match(/https?:\/\/[^\s<>"']+/iu)?.[0] ?? ''
+  return url.replace(/[)\]}>.,;!?，。；：！？]+$/u, '')
+}
+
+function gbtConferenceContainer(tail: string): string {
+  let collection = tail.replace(/^\s*\/\/\s*/u, '')
+  collection = collection.replace(/^.*?(?:主编|编者|编著)\s*[.．。]\s*/u, '')
+  collection = collection.replace(/^.*?\b(?:editors?|eds?)\.?\s+/iu, '')
+  return cleanContainer(collection.split(/[.．。,，]/u)[0] ?? '')
+}
+
 /** GB/T 7714: `作者. 标题[J]. 刊名, 2024, 47(3): 1-15.` */
 function parseGbt7714(line: string): CitationHit | undefined {
   const match = line.match(/^(.{2,300}?)[.．。]\s*(.{4,300}?)\s*(?:\[([A-Z]{1,2}(?:\/OL)?)\]|【([A-Z]{1,2}(?:\/OL)?)】|［([A-Z]{1,2}(?:\/OL)?)］)\s*[.．。]?\s*(.*)$/u)
@@ -159,10 +172,11 @@ function parseGbt7714(line: string): CitationHit | undefined {
   const tail = stripMarkup(match[6] ?? '')
   const year = plausibleYear(tail.match(/\b(1[89]\d{2}|20\d{2})\b/u)?.[1])
   if (year === undefined) return undefined
-  const containerTail = typeCode === 'C' || typeCode === 'C/OL'
-    ? tail.replace(/^\s*\/\/\s*[^.．。]*?(?:主编|编者|编著|editor(?:s)?|eds?)\s*[.．。]\s*/iu, '')
-    : tail
-  const container = cleanContainer(containerTail.split(/[,，]/u)[0] ?? '')
+  const isConference = typeCode === 'C' || typeCode === 'C/OL'
+  const container = isConference
+    ? gbtConferenceContainer(tail)
+    : cleanContainer(tail.split(/[,，]/u)[0] ?? '')
+  const url = urlInText(tail)
   return {
     style: 'gbt7714',
     type,
@@ -172,6 +186,7 @@ function parseGbt7714(line: string): CitationHit | undefined {
     container,
     ...parseVolumeIssuePages(tail),
     doi: normalizeDoiIn(tail),
+    ...(url === '' ? {} : { url }),
     raw: line,
     confidence: 0.55,
   }

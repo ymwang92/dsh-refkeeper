@@ -208,6 +208,7 @@ export function candidateFromCitation(hit: CitationHit, seq: number, identifiers
     ...base,
     doi: hit.doi !== '' ? hit.doi : attached('doi'),
     arxivId: hit.arxivId ?? attached('arxiv'),
+    ...(hit.url === undefined ? {} : { url: hit.url }),
     ...(pmid === '' ? {} : { pmid }),
     ...(pmcid === '' ? {} : { pmcid }),
     ...(lccn === '' ? {} : { lccn }),
@@ -526,8 +527,13 @@ export function extractCandidates(
     for (const identifier of visibleIdentifiers) {
       if (consumed.has(identifier)) continue
       // Bare URLs are leads, not references: only a DOI/arXiv/ISBN/report
-      // number is strong enough to create a candidate on its own.
-      if (identifier.kind === 'url' && identifier.confidence < 0.7) continue
+      // number is strong enough to create a candidate on its own. A weak URL
+      // after a recognized record is not bare: it is an explicit second lead.
+      if (
+        identifier.kind === 'url' &&
+        identifier.confidence < 0.7 &&
+        !validRecordBlocks.some((block) => textWithoutRecordBlocks.slice(block.end).includes(identifier.raw))
+      ) continue
       if (identifier.kind === 'report' && identifier.confidence < 0.5) continue
       absorb(candidateFromIdentifier(identifier, source.seq))
     }

@@ -55,6 +55,31 @@ describe('GB/T 7714 (Chinese journals)', () => {
     })
   })
 
+  it.each([
+    [
+      'without an editor segment',
+      '张三. 面向学术检索的并行方法[C]//信息检索技术会议论文集. 北京: 高等教育出版社, 2023: 10-18.',
+      '信息检索技术会议论文集',
+    ],
+    [
+      'with a Chinese editor and publisher/place tail',
+      '张三. 面向学术检索的并行方法[C]//李四, 主编. 信息检索技术会议论文集. 北京: 高等教育出版社, 2023: 10-18.',
+      '信息检索技术会议论文集',
+    ],
+    [
+      'with an English eds. segment and publisher/place tail',
+      '张三. 面向学术检索的并行方法[C]//Miller, A., eds. Proceedings on Retrieval. New York: Example Press, 2024: 1-6.',
+      'Proceedings on Retrieval',
+    ],
+  ])('keeps the conference collection only for [C]// $0', (_label, text, container) => {
+    const hit = first(text)
+    expect(hit).toMatchObject({
+      type: 'conferencePaper',
+      year: text.includes('2024') ? 2024 : 2023,
+      container,
+    })
+  })
+
   it('parses an online journal citation and normalizes its DOI', () => {
     const hit = first('李明. 检索增强生成方法[J/OL]. 信息检索学报, 2024, 12(3): 1-16. https://doi.org/10.1234/jol.2024.001')
     expect(hit).toMatchObject({

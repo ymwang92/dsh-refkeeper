@@ -462,14 +462,18 @@ export function parseRecordFormats(text: string): ParsedRecordBlock[] {
     }
 
     if (current?.kind === 'field') {
-      if (fieldBlockHasTitleAndIdentifier(current) && !hasLabelSyntax(raw)) {
-        // A completed field record ends before ordinary prose; otherwise prose
-        // identifiers after it would be hidden by the record's de-dup span.
-        flush()
-        pendingFields = []
+      if (fieldBlockHasTitleAndIdentifier(current)) {
+        if (!hasLabelSyntax(raw)) {
+          // A completed field record ends before ordinary prose; otherwise prose
+          // identifiers after it would be hidden by the record's de-dup span.
+          flush()
+          pendingFields = []
+        }
+        // Unknown label-like prose after a complete record is outside its span.
+        // A later mapped field still extends the contiguous span in fieldLine.
         continue
       }
-      // Unknown labels and folded lines belong to the recognized field block;
+      // Unknown labels and folded lines belong to an incomplete field block;
       // keeping the span intact prevents later mapped fields from being lost.
       current.end = line.end
       continue

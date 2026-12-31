@@ -315,6 +315,56 @@ describe('identity requirement', () => {
     ]))
   })
 
+  it('keeps colon-bearing DOI prose visible after a complete field record', () => {
+    const candidates = extractCandidates([{
+      seq: 4,
+      text: [
+        'Title-题名：A Field Record That Must Remain Separate',
+        'Author-作者：王, 明',
+        'Year-年：2024',
+        '请核验另一篇文献 DOI: 10.1234/colon-after-field-record',
+      ].join('\n'),
+    }])
+    expect(candidates).toHaveLength(2)
+    expect(candidates).toEqual(expect.arrayContaining([
+      expect.objectContaining({ title: 'A Field Record That Must Remain Separate', year: 2024 }),
+      expect.objectContaining({ doi: '10.1234/colon-after-field-record', origins: ['identifier'] }),
+    ]))
+  })
+
+  it('keeps a weak URL visible after a recognized field record without accepting bare weak URLs', () => {
+    const candidates = extractCandidates([{
+      seq: 4,
+      text: [
+        'Title-题名：A Field Record That Must Remain Separate',
+        'Author-作者：王, 明',
+        'Year-年：2024',
+        '请核验另一篇文献 https://example.org/other-prose',
+      ].join('\n'),
+    }])
+    expect(candidates).toHaveLength(2)
+    expect(candidates).toEqual(expect.arrayContaining([
+      expect.objectContaining({ title: 'A Field Record That Must Remain Separate', year: 2024 }),
+      expect.objectContaining({ url: 'https://example.org/other-prose', origins: ['identifier'] }),
+    ]))
+    expect(extractCandidates([{ seq: 4, text: 'https://example.org/other-prose' }])).toEqual([])
+  })
+
+  it('carries a GB/T online journal URL and DOI onto the citation candidate', () => {
+    const candidates = extractCandidates([{
+      seq: 4,
+      text: '李明. 检索增强生成方法[J/OL]. 信息检索学报, 2024, 12(3): 1-16. doi:10.1234/jol.2024.001 https://journal.example.org/article/1',
+    }])
+    expect(candidates).toHaveLength(1)
+    expect(candidates[0]).toMatchObject({
+      title: '检索增强生成方法',
+      type: 'journalArticle',
+      year: 2024,
+      doi: '10.1234/jol.2024.001',
+      url: 'https://journal.example.org/article/1',
+    })
+  })
+
   it('uses a BibTeX eprint as the candidate arXiv ID', () => {
     const candidate = citationCandidate(
       '@article{vaswani2017, title={Attention Is All You Need}, author={Vaswani, Ashish}, year={2017}, eprint={1706.03762}}',

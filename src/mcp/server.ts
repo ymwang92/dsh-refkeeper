@@ -254,13 +254,13 @@ export function createRefkeeperMcpServer(options: RefkeeperMcpOptions = {}): Mcp
   const server = new McpServer({ name: 'dsh-refkeeper', version: packageJson.version })
 
   server.registerTool('ref_extract', {
-    description: 'Extract reference candidates from identifiers (DOI, arXiv, PMID/PMCID, ISBN, report number, LCCN, OCLC, Open Library ID) and citation text (BibTeX, Vancouver, APA, GB/T 7714, IEEE, and quoted journal references with authors, title, venue, year, volume, issue, and pages). It parses only caller-supplied text: it does not read DSH session history, query CNKI/Wanfang/CQVIP, automatically translate text, access registries, or read the workspace library.',
+    description: 'Extract reference candidates from identifiers (DOI, arXiv, PMID/PMCID, ISBN, report number, LCCN, OCLC, Open Library ID) and citation text (BibTeX, Vancouver, APA, GB/T 7714, IEEE, EndNote tagged records, RefWorks tagged records, CNKI/Wanfang field records, and quoted journal references with authors, title, venue, year, volume, issue, and pages). It parses only caller-supplied text: it does not read DSH session history or the workspace library, does not query CNKI/Wanfang/CQVIP or other registries, and does not automatically translate text.',
     inputSchema: z.object({ text: z.string().min(1).max(100_000) }).strict(),
   }, async ({ text }) => {
     const candidates = extractCandidates([{ seq: 0, role: 'user', text }])
     return textResult(candidates.length > 0
       ? { candidates }
-      : { candidates, note: 'No candidates were found in the supplied text. Try a DOI/arXiv identifier, PMID/PMCID, an ISBN or report number with a title, or a complete bibliographic citation such as BibTeX, Vancouver, APA, GB/T 7714, IEEE, or a quoted journal-style citation.' })
+      : { candidates, note: 'No candidates were found in the supplied text. Try a DOI/arXiv identifier, PMID/PMCID, an ISBN or report number with a title, or a complete bibliographic citation such as BibTeX, Vancouver, APA, GB/T 7714, IEEE, an EndNote/RefWorks tagged record, a CNKI/Wanfang field record, or a quoted journal-style citation.' })
   })
 
   server.registerTool('ref_verify', {

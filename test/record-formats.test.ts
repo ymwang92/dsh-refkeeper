@@ -296,6 +296,19 @@ describe('parseRecordFormats', () => {
     })
   })
 
+  it('leaves colon-bearing prose after a complete field record unmasked', () => {
+    const text = [
+      'Title-题名: 一个已完成的中文题录记录样例',
+      'Author-作者: 王五',
+      'Year-年: 2024',
+      '请核验另一篇文献 DOI: 10.1234/trailing-prose',
+      '请核验另一篇文献 https://example.org/trailing-prose',
+    ].join('\n')
+    const blocks = parseRecordFormats(text)
+    expect(blocks).toHaveLength(1)
+    expect(text.slice(blocks[0]?.end)).toContain('请核验另一篇文献 DOI: 10.1234/trailing-prose')
+  })
+
   it('keeps unlabelled continuation lines inside a field record', () => {
     const blocks = parseRecordFormats([
       'Title-题名: 一个带折行摘要的中文文献标题',

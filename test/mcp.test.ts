@@ -103,11 +103,20 @@ describe('stdio MCP server', () => {
       child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })}\n`)
 
       const listed = await request(2, 'tools/list', {})
-      const result = listed.result as { readonly tools?: readonly { readonly name: string }[] }
+      const result = listed.result as {
+        readonly tools?: readonly { readonly name: string; readonly description?: string }[]
+      }
       expect(result.tools?.map((tool) => tool.name)).toEqual([
         'ref_extract', 'ref_verify', 'ref_export',
         'ref_library_list', 'ref_library_get', 'ref_audit', 'ref_consistency', 'ref_library_save',
       ])
+      const extractDescription = result.tools?.find((tool) => tool.name === 'ref_extract')?.description ?? ''
+      expect(extractDescription).toContain('EndNote tagged records')
+      expect(extractDescription).toContain('RefWorks tagged records')
+      expect(extractDescription).toContain('CNKI/Wanfang field records')
+      expect(extractDescription).toContain('does not read DSH session history')
+      expect(extractDescription).toContain('does not query CNKI/Wanfang/CQVIP')
+      expect(extractDescription).toContain('does not automatically translate text')
 
       const called = await request(3, 'tools/call', {
         name: 'ref_extract',
@@ -162,6 +171,26 @@ describe('stdio MCP server', () => {
         year: 2022,
         container: '清华大学学位论文',
         doi: '10.1234/mcp-thesis-online',
+      })
+
+      const gbtOnlineJournalExtraction = await request(11, 'tools/call', {
+        name: 'ref_extract',
+        arguments: {
+          text: '王五．在线引文模式验证[J/OL]．中文信息学报，2024，47(3)：1-15。https://example.org/journal/issue',
+        },
+      })
+      const gbtOnlineJournalText = (gbtOnlineJournalExtraction.result as { readonly content?: readonly { readonly text?: string }[] }).content?.[0]?.text
+      expect(gbtOnlineJournalText).toBeTypeOf('string')
+      const gbtOnlineJournalPayload = JSON.parse(gbtOnlineJournalText ?? '{}') as {
+        readonly candidates?: readonly Record<string, unknown>[]
+      }
+      expect(gbtOnlineJournalPayload.candidates).toHaveLength(1)
+      expect(gbtOnlineJournalPayload.candidates?.[0]).toMatchObject({
+        type: 'journalArticle',
+        title: '在线引文模式验证',
+        year: 2024,
+        container: '中文信息学报',
+        url: 'https://example.org/journal/issue',
       })
 
       const verified = await request(4, 'tools/call', {

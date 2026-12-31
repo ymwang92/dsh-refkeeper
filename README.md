@@ -183,7 +183,7 @@ PMID and PMCID must include their labels. An unlabeled 6–8 digit number such a
 ## Supported reference formats
 
 A reference pasted as a line rather than as an identifier is parsed too.
-GB/T parsing accepts journal, conference (`[C]//`), book, report, thesis (`[D]` and `[D/OL]`), and online-journal (`[J/OL]`) forms, including common Chinese punctuation. Extraction uses only text explicitly supplied by the caller: it does not read DSH session history, query CNKI, Wanfang or CQVIP, or automatically translate text.
+GB/T parsing accepts journal, conference (`[C]//`), book, report, thesis (`[D]` and `[D/OL]`), and online-journal (`[J/OL]`) forms, including common Chinese punctuation. It also parses caller-pasted EndNote tagged, RefWorks tagged, and CNKI/Wanfang field records offline. Extraction uses only text explicitly supplied by the caller: it does not read DSH session history, query CNKI, Wanfang or CQVIP, or automatically translate text.
 
 | Format | Example |
 | --- | --- |
@@ -340,7 +340,7 @@ The model call happens once per capture, with a 60 second cap, and covers at mos
 
 ## Chinese references
 
-GB/T 7714 reference lines are parsed along with APA, IEEE, BibTeX and Vancouver. Chinese titles are matched against registry records by character bigrams (Dice ≥ 0.90) rather than word tokens, because romanised records otherwise never match. `language` is carried into both export formats.
+GB/T 7714 reference lines are parsed along with APA, IEEE, BibTeX and Vancouver. Caller-supplied EndNote tagged and RefWorks tagged records, plus field records pasted from CNKI or Wanfang, are parsed locally as well. Chinese titles are matched against registry records by character bigrams (Dice ≥ 0.90) rather than word tokens, because romanised records otherwise never match. `language` is carried into both export formats.
 
 Registry coverage for Chinese journals is thin: CNKI, Wanfang and CQVIP links are only used to extract identifiers, not queried as registries. Expect more manual correction there than for a paper with an English DOI.
 

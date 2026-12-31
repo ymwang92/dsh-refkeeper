@@ -164,6 +164,7 @@ export interface CitationHit {
   readonly issue: string;
   readonly pages: string;
   readonly doi: string;
+  readonly url?: string | undefined;
   readonly arxivId?: string | undefined;
   readonly raw: string;
   readonly confidence: number;
